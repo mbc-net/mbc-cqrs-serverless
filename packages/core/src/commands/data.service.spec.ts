@@ -105,10 +105,11 @@ describe('DataService', () => {
 
       const result = await service.publish(mockCommandModel)
 
-      expect(dynamoDbService.getItem).toHaveBeenCalledWith('test-data-table', {
-        pk: 'test-pk',
-        sk: 'test-sk',
-      })
+      expect(dynamoDbService.getItem).toHaveBeenCalledWith(
+        'test-data-table',
+        { pk: 'test-pk', sk: 'test-sk' },
+        undefined,
+      )
       expect(dynamoDbService.putItem).toHaveBeenCalledWith(
         'test-data-table',
         expect.objectContaining({
@@ -171,7 +172,11 @@ describe('DataService', () => {
 
       const result = await service.getItem(key)
 
-      expect(dynamoDbService.getItem).toHaveBeenCalledWith('test-data-table', key)
+      expect(dynamoDbService.getItem).toHaveBeenCalledWith(
+        'test-data-table',
+        key,
+        undefined,
+      )
       expect(result).toEqual(mockDataModel)
     })
 

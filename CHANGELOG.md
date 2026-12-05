@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## Unreleased
+
+### Bug Fixes
+
+- **core:** Preserve `consistentRead` through `CommandService.getItem` with a
+  versionless sort key and `getLatestItem`, including every command-version lookup
+  and the initial data-table read. `DataService.getItem` now accepts the same
+  optional read options. Calls without options retain eventually consistent reads.
+
 ## [1.8.2](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.2) (2026-11-25)
 
 ### Upgrade Notes

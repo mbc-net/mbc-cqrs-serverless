@@ -69,6 +69,8 @@ const config = {
 
 describe('CommandService', () => {
   let commandService: CommandService
+  let dataService: DataService
+  let dynamoDbService: DynamoDbService
   let sessionPut: jest.Mock
 
   /**
@@ -103,6 +105,7 @@ describe('CommandService', () => {
       history: [],
     }
 
+    let dynamoDbMock: object
     const moduleRef = await Test.createTestingModule({
       providers: [CommandService, DataService],
     })
@@ -113,7 +116,8 @@ describe('CommandService', () => {
         }
 
         if (token === DynamoDbService) {
-          return {
+          if (dynamoDbMock) return dynamoDbMock
+          dynamoDbMock = {
             getTableName: jest.fn((_: string, type: string) => type),
             getItem: jest.fn((tableName: string, key: DetailKey) => {
               console.log('DynamoDbService.getItem', tableName, key)
@@ -161,6 +165,7 @@ describe('CommandService', () => {
               },
             ),
           }
+          return dynamoDbMock
         }
 
         if (token === HistoryService) {
@@ -202,6 +207,135 @@ describe('CommandService', () => {
       .compile()
 
     commandService = moduleRef.get<CommandService>(CommandService)
+    dataService = moduleRef.get<DataService>(DataService)
+    dynamoDbService = moduleRef.get<DynamoDbService>(DynamoDbService)
+  })
+
+  describe('getItem read consistency', () => {
+    it('should use consistent reads for every lookup when calling getLatestItem directly', async () => {
+      const key = { pk: 'master', sk: 'max_value' }
+      const options = { consistentRead: true }
+      const dataGetItem = jest.spyOn(dataService, 'getItem')
+
+      const item = await commandService.getLatestItem(key, options)
+
+      expect(item?.sk).toBe('max_value@11')
+      expect(dataGetItem).toHaveBeenCalledWith(key, options)
+      expect(dynamoDbService.getItem).toHaveBeenCalledWith('data', key, options)
+      const commandReads = jest
+        .mocked(dynamoDbService.getItem)
+        .mock.calls.filter(([table]) => table === 'command')
+      expect(commandReads.length).toBeGreaterThan(1)
+      expect(commandReads.some(([, key]) => key.sk === 'max_value@15')).toBe(
+        true,
+      )
+      expect(commandReads.some(([, key]) => key.sk === 'max_value@11')).toBe(
+        true,
+      )
+      for (const [, , readOptions] of commandReads) {
+        expect(readOptions).toEqual(options)
+      }
+    })
+
+    it('should return null with consistent reads when no version exists', async () => {
+      const key = { pk: 'master', sk: 'missing_item' }
+      const options = { consistentRead: true }
+      const dataGetItem = jest.spyOn(dataService, 'getItem')
+      const getItem = jest.mocked(dynamoDbService.getItem)
+      const mockGetItem = getItem.getMockImplementation()
+      // Stop a regressed lookup loop before it can run indefinitely.
+      getItem.mockImplementation((...args) => {
+        if (getItem.mock.calls.length > 6) {
+          throw new Error('Missing-item lookup exceeded the read limit')
+        }
+        return mockGetItem(...args)
+      })
+
+      const item = await commandService.getItem(key, options)
+
+      expect(item).toBeNull()
+      expect(dataGetItem).toHaveBeenCalledTimes(1)
+      expect(dataGetItem).toHaveBeenCalledWith(key, options)
+      expect(getItem).toHaveBeenCalledWith('data', key, options)
+      const reads = getItem.mock.calls
+      expect(reads.filter(([table]) => table === 'command')).toHaveLength(5)
+      expect(getItem).toHaveBeenCalledTimes(6)
+      for (const [, , readOptions] of reads) {
+        expect(readOptions).toEqual(options)
+      }
+    })
+
+    it.each([
+      ['an existing projection', false],
+      ['no projection', true],
+    ])(
+      'should use consistent reads for every latest-version lookup with %s',
+      async (_, withoutProjection) => {
+        if (withoutProjection) dataSet.data = []
+        const key = { pk: 'master', sk: 'max_value' }
+        const options = { consistentRead: true }
+        const dataGetItem = jest.spyOn(dataService, 'getItem')
+
+        const item = await commandService.getItem(key, options)
+
+        expect(item?.sk).toBe('max_value@11')
+        expect(dataGetItem).toHaveBeenCalledWith(key, options)
+        expect(dynamoDbService.getItem).toHaveBeenCalledWith(
+          'data',
+          key,
+          options,
+        )
+        const commandReads = jest
+          .mocked(dynamoDbService.getItem)
+          .mock.calls.filter(([table]) => table === 'command')
+        // Both successful probes and missing versions must use the option.
+        expect(commandReads.length).toBeGreaterThan(1)
+        expect(commandReads.some(([, key]) => key.sk === 'max_value@15')).toBe(
+          true,
+        )
+        expect(commandReads.some(([, key]) => key.sk === 'max_value@11')).toBe(
+          true,
+        )
+        for (const [, , readOptions] of commandReads) {
+          expect(readOptions).toEqual(options)
+        }
+      },
+    )
+
+    it.each(['getItem', 'getLatestItem'] as const)(
+      'should leave consistency unspecified when calling %s without options',
+      async (method) => {
+        const item = await commandService[method]({
+          pk: 'master',
+          sk: 'max_value',
+        })
+
+        expect(item?.sk).toBe('max_value@11')
+        const reads = jest.mocked(dynamoDbService.getItem).mock.calls
+        expect(reads.some(([table]) => table === 'data')).toBe(true)
+        expect(reads.some(([table]) => table === 'command')).toBe(true)
+        for (const [, , options] of reads) {
+          expect(options).toBeUndefined()
+        }
+      },
+    )
+
+    it('should preserve consistent reads for a versioned key', async () => {
+      const key = { pk: 'master', sk: 'max_value@7' }
+      const options = { consistentRead: true }
+      const dataGetItem = jest.spyOn(dataService, 'getItem')
+
+      const item = await commandService.getItem(key, options)
+
+      expect(item?.sk).toBe(key.sk)
+      expect(dynamoDbService.getItem).toHaveBeenCalledTimes(1)
+      expect(dynamoDbService.getItem).toHaveBeenCalledWith(
+        'command',
+        key,
+        options,
+      )
+      expect(dataGetItem).not.toHaveBeenCalled()
+    })
   })
 
   /**
