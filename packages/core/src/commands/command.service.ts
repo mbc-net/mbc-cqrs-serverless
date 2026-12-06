@@ -539,19 +539,44 @@ export class CommandService implements OnModuleInit, ICommandService {
     })
   }
 
+  /**
+   * Retrieves a specific version from the command table, or delegates to
+   * getLatestItem when the sort key does not contain VER_SEPARATOR.
+   * The consistentRead option is forwarded to either read path.
+   * Reads are eventually consistent when the option is omitted.
+   *
+   * @param key - The partition key and sort key
+   * @param options - Set consistentRead to true for a strongly consistent read
+   * @returns The command model, undefined if the specified version is not found,
+   * or null if no latest version is found
+   */
   async getItem(
     key: DetailKey,
     options?: { consistentRead?: boolean },
   ): Promise<CommandModel> {
     if (!key.sk.includes(VER_SEPARATOR)) {
-      return this.getLatestItem(key)
+      return this.getLatestItem(key, options)
     }
     return await this.dynamoDbService.getItem(this.tableName, key, options)
   }
 
-  async getLatestItem(key: DetailKey): Promise<CommandModel> {
+  /**
+   * Retrieves the latest command version by searching the command table,
+   * starting from the version in the data table (or zero if absent).
+   * The consistentRead option applies to the initial data-table read and every
+   * command-table read during the search. Reads are eventually consistent when
+   * the option is omitted.
+   *
+   * @param key - The partition key and sort key without a version suffix
+   * @param options - Set consistentRead to true for a strongly consistent read
+   * @returns The latest command model or null if not found
+   */
+  async getLatestItem(
+    key: DetailKey,
+    options?: { consistentRead?: boolean },
+  ): Promise<CommandModel> {
     const lookUpStep = 5
-    const dataItem = await this.dataService.getItem(key)
+    const dataItem = await this.dataService.getItem(key, options)
     let ver = (dataItem?.version || 0) + lookUpStep
     let isUp = true
     while (true) {
@@ -559,10 +584,13 @@ export class CommandService implements OnModuleInit, ICommandService {
         return null
       }
 
-      const item = await this.getItem({
-        pk: key.pk,
-        sk: addSortKeyVersion(key.sk, ver),
-      })
+      const item = await this.getItem(
+        {
+          pk: key.pk,
+          sk: addSortKeyVersion(key.sk, ver),
+        },
+        options,
+      )
       if (item) {
         if (!isUp) {
           // look down

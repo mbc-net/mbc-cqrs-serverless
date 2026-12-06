@@ -145,10 +145,24 @@ The primary service for write operations.
 | `publishSync(input, options)` | Create or update an item synchronously (bypasses Step Functions) |
 | `publishPartialUpdateAsync(input, options)` | Partial update with field merging (async) |
 | `publishPartialUpdateSync(input, options)` | Partial update with field merging (sync) |
-| `getItem(key)` | Get a specific command version |
-| `getLatestItem(key)` | Get the latest command version |
+| `getItem(key, options?)` | Get a specific command version, or the latest version when `sk` has no version suffix |
+| `getLatestItem(key, options?)` | Get the latest command version |
 | `duplicate(key, options)` | Duplicate an existing command |
 | `reSyncData()` | Re-synchronize all data to sync handlers |
+
+Both read methods accept `options?: { consistentRead?: boolean }`. Set
+`consistentRead: true` for strongly consistent reads. This also works with a
+versionless `sk`: the option applies to the initial data-table read and every
+command-table read used to find the latest version. Omitting the option retains
+eventually consistent reads and does not set DynamoDB's `ConsistentRead` parameter.
+
+```typescript
+const latest = await commandService.getItem(
+  { pk, sk }, // sk without a version suffix
+  { consistentRead: true },
+);
+// The same option is supported by commandService.getLatestItem({ pk, sk }, options).
+```
 
 ### DataService
 
@@ -156,8 +170,14 @@ The primary service for read operations.
 
 | Method | Description |
 |--------|-------------|
-| `getItem(key)` | Retrieve a single item by pk and sk |
+| `getItem(key, options?)` | Retrieve a single item by pk and sk |
 | `listItemsByPk(pk, options)` | List items by partition key with filtering and pagination |
+
+`getItem` accepts `options?: { consistentRead?: boolean }` and forwards it to
+DynamoDB. For example, `dataService.getItem({ pk, sk }, { consistentRead: true })`
+reads the current committed data-table item. Omitting the option retains eventually
+consistent reads. Strong consistency on the data table does not wait for asynchronous
+command-to-data synchronization.
 
 ### Helper Functions
 
