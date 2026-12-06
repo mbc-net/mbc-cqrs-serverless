@@ -81,10 +81,14 @@ export class DataService {
    * Retrieves a single item from the data table.
    *
    * @param key - The partition key and sort key
+   * @param options - Set consistentRead to true for a strongly consistent read
    * @returns The data model or undefined if not found
    */
-  async getItem(key: DetailKey): Promise<DataModel> {
-    return await this.dynamoDbService.getItem(this.tableName, key)
+  async getItem(
+    key: DetailKey,
+    options?: { consistentRead?: boolean },
+  ): Promise<DataModel> {
+    return await this.dynamoDbService.getItem(this.tableName, key, options)
   }
 
   /**

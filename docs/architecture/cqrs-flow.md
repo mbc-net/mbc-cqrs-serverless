@@ -136,6 +136,15 @@ export class GetResourceHandler
 }
 ```
 
+`DataService.getItem(key, options?)` accepts `options?: { consistentRead?: boolean }`.
+Use `{ consistentRead: true }` to read the current committed data-table item;
+this does not wait for asynchronous command-to-data synchronization.
+`CommandService.getItem(key, options?)` and `getLatestItem(key, options?)` accept
+the same option. With a versionless sort key, it applies to the initial data-table
+read and every command-table lookup used to find the latest command version.
+Omitting the option preserves eventually consistent reads. See the
+[core API reference](../../packages/core/README.md#api-reference) for examples.
+
 ## Benefits of CQRS
 
 - **Scalability**: Read and write sides can scale independently
