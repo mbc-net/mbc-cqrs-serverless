@@ -3,7 +3,7 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
-## Unreleased
+## [1.8.3](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.3) (2026-12-06)
 
 ### Bug Fixes
 
@@ -11,6 +11,9 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
   versionless sort key and `getLatestItem`, including every command-version lookup
   and the initial data-table read. `DataService.getItem` now accepts the same
   optional read options. Calls without options retain eventually consistent reads.
+  ([#531](https://github.com/mbc-net/mbc-cqrs-serverless/pull/531))
+- **deps:** bump `cross-spawn` to 7.1.2 and 6.0.10.
+  ([#532](https://github.com/mbc-net/mbc-cqrs-serverless/pull/532))
 
 ## [1.8.2](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.2) (2026-11-25)
 
