@@ -14,15 +14,19 @@ import {
   SendMessageCommandInput,
   SendMessageCommandOutput,
 } from '@aws-sdk/client-sqs'
-import { Injectable, Logger } from '@nestjs/common'
+import { Injectable, Logger, Optional } from '@nestjs/common'
 
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 import { SqsClientFactory } from './sqs-client-factory'
 
 @Injectable()
 export class SqsService {
   private readonly logger = new Logger(SqsService.name)
 
-  constructor(private readonly sqsClientFactory: SqsClientFactory) {}
+  constructor(
+    private readonly sqsClientFactory: SqsClientFactory,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
+  ) {}
 
   /**
    * Send a single message to an SQS queue.
@@ -46,7 +50,15 @@ export class SqsService {
         MessageBody: body,
       }),
     )
-    this.logger.debug(`sendMessage MessageId=${result.MessageId}`)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'queue',
+        operation: 'write',
+        outcome: 'completed',
+      })
+    } else {
+      this.logger.debug(`sendMessage MessageId=${result.MessageId}`)
+    }
     return result
   }
 
@@ -110,9 +122,17 @@ export class SqsService {
         ReceiptHandle: receiptHandle,
       }),
     )
-    this.logger.debug(
-      `deleteMessage receiptHandle=${receiptHandle.slice(0, 20)}...`,
-    )
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'queue',
+        operation: 'write',
+        outcome: 'completed',
+      })
+    } else {
+      this.logger.debug(
+        `deleteMessage receiptHandle=${receiptHandle.slice(0, 20)}...`,
+      )
+    }
     return result
   }
 

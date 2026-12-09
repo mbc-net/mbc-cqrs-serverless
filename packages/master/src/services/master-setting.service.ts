@@ -67,6 +67,7 @@ import {
   getSettingCodeFromSk,
   getSystemId,
   isPersonalSettingSk,
+  isValidKeySegment,
   parseId,
   stripSystemAttribute,
   toPublicRow,
@@ -656,12 +657,18 @@ export class MasterSettingService implements IMasterSettingService {
       invokeContext,
       ...access,
     })
+    // masterCode holds full composite codes (e.g. USER#<id>#<code>), so only a
+    // single key segment may be matched; otherwise this would reveal whether
+    // another user's personal setting exists.
+    if (!isValidKeySegment(code)) return false
 
+    // Match the exact base setting key: rows projected by older handlers store
+    // only USER or GROUP in masterCode for personal settings.
     const item = await this.prismaService.master.findFirst({
       where: {
         tenantCode: userContext.tenantCode,
         masterType: SETTING_SK_PREFIX,
-        masterCode: code,
+        sk: generateMasterSettingSk(code),
       },
     })
 

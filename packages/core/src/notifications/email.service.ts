@@ -3,10 +3,11 @@ import {
   SendEmailCommandOutput,
   SESv2Client,
 } from '@aws-sdk/client-sesv2'
-import { Injectable, Logger } from '@nestjs/common'
+import { Injectable, Logger, Optional } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import nodemailer, { SendMailOptions } from 'nodemailer'
 
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 import { EmailNotification, TemplatedEmailNotification } from '../interfaces'
 
 const CLIENT_INSTANCE = Symbol()
@@ -16,7 +17,10 @@ export class EmailService {
   private readonly logger = new Logger(EmailService.name)
   private readonly [CLIENT_INSTANCE]: SESv2Client
 
-  constructor(private readonly config: ConfigService) {
+  constructor(
+    private readonly config: ConfigService,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
+  ) {
     this[CLIENT_INSTANCE] = new SESv2Client({
       endpoint: config.get<string>('SES_ENDPOINT'),
       region: config.get<string>('SES_REGION'),
@@ -38,7 +42,15 @@ export class EmailService {
       }))
 
       if (!msg.attachments || msg.attachments.length === 0) {
-        this.logger.log(`Sending simple email to ${msg.toAddrs.join(', ')}`)
+        if (this.diagnosticLog?.enabled === true) {
+          this.diagnosticLog.emit('log', {
+            component: 'notification',
+            operation: 'notify',
+            outcome: 'started',
+          })
+        } else {
+          this.logger.log(`Sending simple email to ${msg.toAddrs.join(', ')}`)
+        }
 
         const command = new SendEmailCommand({
           FromEmailAddress: fromAddress,
@@ -57,9 +69,17 @@ export class EmailService {
         return result
       }
 
-      this.logger.log(
-        `Sending raw email with attachments to ${msg.toAddrs.join(', ')}`,
-      )
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('log', {
+          component: 'notification',
+          operation: 'notify',
+          outcome: 'started',
+        })
+      } else {
+        this.logger.log(
+          `Sending raw email with attachments to ${msg.toAddrs.join(', ')}`,
+        )
+      }
 
       const transporter = nodemailer.createTransport({
         streamTransport: true,
@@ -95,10 +115,18 @@ export class EmailService {
       const result = await this[CLIENT_INSTANCE].send(command)
       return result
     } catch (error) {
-      this.logger.error(
-        `Failed to send email to ${msg.toAddrs.join(', ')}`,
-        (error as Error).stack,
-      )
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('error', {
+          component: 'notification',
+          operation: 'notify',
+          outcome: 'failed',
+        })
+      } else {
+        this.logger.error(
+          `Failed to send email to ${msg.toAddrs.join(', ')}`,
+          (error as Error).stack,
+        )
+      }
       throw error
     }
   }
@@ -116,7 +144,15 @@ export class EmailService {
   ): Promise<SendEmailCommandOutput | undefined> {
     // 1. Validation: Fail early if no recipients
     if (!msg.toAddrs.length && !msg.ccAddrs?.length && !msg.bccAddrs?.length) {
-      this.logger.warn('Email skipped: No recipients provided.')
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('warn', {
+          component: 'notification',
+          operation: 'notify',
+          outcome: 'skipped',
+        })
+      } else {
+        this.logger.warn('Email skipped: No recipients provided.')
+      }
       return
     }
 
@@ -127,17 +163,33 @@ export class EmailService {
         process.env.IS_OFFLINE === 'true' || process.env.IS_OFFLINE === '1'
 
       // 2. Privacy-safe logging
-      this.logger.log(
-        `Sending inline template email to ${msg.toAddrs.length} recipient(s). Mode: ${isOffline ? 'LOCAL_EMULATION' : 'AWS_NATIVE'}`,
-      )
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('log', {
+          component: 'notification',
+          operation: 'notify',
+          outcome: 'started',
+        })
+      } else {
+        this.logger.log(
+          `Sending inline template email to ${msg.toAddrs.length} recipient(s). Mode: ${isOffline ? 'LOCAL_EMULATION' : 'AWS_NATIVE'}`,
+        )
+      }
 
       let contentPayload: any
 
       if (isOffline) {
         // --- LOCAL FALLBACK LOGIC ---
-        this.logger.warn(
-          '⚠️ IS_OFFLINE detected: Switching to manual template compilation for local testing.',
-        )
+        if (this.diagnosticLog?.enabled === true) {
+          this.diagnosticLog.emit('warn', {
+            component: 'notification',
+            operation: 'notify',
+            outcome: 'completed',
+          })
+        } else {
+          this.logger.warn(
+            '⚠️ IS_OFFLINE detected: Switching to manual template compilation for local testing.',
+          )
+        }
 
         // Helper to access deep properties (e.g., "user.profile.name" or "認証コード")
         const getDeepValue = (obj: any, path: string) => {
@@ -207,15 +259,31 @@ export class EmailService {
 
       const result = await this[CLIENT_INSTANCE].send(command)
 
-      this.logger.log(`Template email sent successfully: ${result.MessageId}`)
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('log', {
+          component: 'notification',
+          operation: 'notify',
+          outcome: 'completed',
+        })
+      } else {
+        this.logger.log(`Template email sent successfully: ${result.MessageId}`)
+      }
       return result
     } catch (error) {
-      this.logger.error(
-        `Failed to send inline template email. 
-         ConfigSet: ${msg.configurationSetName || 'None'} 
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('error', {
+          component: 'notification',
+          operation: 'notify',
+          outcome: 'failed',
+        })
+      } else {
+        this.logger.error(
+          `Failed to send inline template email.\u0020
+         ConfigSet: ${msg.configurationSetName || 'None'}\u0020
          Recipients (Count): ${msg.toAddrs.length}`,
-        (error as Error).stack,
-      )
+          (error as Error).stack,
+        )
+      }
       throw error
     }
   }

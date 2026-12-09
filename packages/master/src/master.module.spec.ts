@@ -1,9 +1,15 @@
-import { CommandModule, StepFunctionService } from '@mbc-cqrs-serverless/core'
+import {
+  CommandModule,
+  CommandService,
+  DataService,
+  StepFunctionService,
+} from '@mbc-cqrs-serverless/core'
 import { TaskService } from '@mbc-cqrs-serverless/task'
 import { Global, Logger, Module } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 import { Test } from '@nestjs/testing'
 
+import { CopyType } from './dto'
 import { MasterSfnTaskEventHandler } from './handler/master-sfn-task.handler'
 import { MasterModule } from './master.module'
 import { MODULE_OPTIONS_TOKEN } from './master.module-definition'
@@ -221,6 +227,96 @@ describe('MasterModule', () => {
       ).rejects.toThrow(/CLASS, not an instance/)
     })
   })
+
+  it.each(['register', 'registerAsync'] as const)(
+    '%s applies the configured key policy when copying a row to a new tenant',
+    async (method) => {
+      class ScopedDataService extends MasterDataService {
+        protected validateDataWriteKey(item, _context, validateDefault) {
+          if (
+            item.settingCode === 'S1' &&
+            item.code === 'group#item' &&
+            item.tenantCode === 'target'
+          )
+            return
+          validateDefault()
+        }
+      }
+      const prisma = {
+        master: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              sk: 'S1#group#item',
+              masterCode: 'group#item',
+              masterTypeCode: 'S1',
+              name: 'Item',
+              seq: 1,
+              attributes: {},
+            },
+          ]),
+        },
+      }
+      const options = {
+        enableCopyTask: true,
+        masterDataService: ScopedDataService,
+      }
+      const masterModule =
+        method === 'register'
+          ? MasterModule.register({
+              ...options,
+              prismaService: MockPrismaService,
+            })
+          : MasterModule.registerAsync({
+              ...options,
+              useFactory: () => ({ prismaService: prisma }),
+            })
+      const publishAsync = jest.fn(async (command) => ({
+        ...command,
+        version: 1,
+      }))
+      const moduleRef = await Test.createTestingModule({
+        imports: [SupportModule, masterModule],
+      })
+        .overrideProvider(MockPrismaService)
+        .useValue(prisma)
+        .overrideProvider(CommandService)
+        .useValue({ publishAsync })
+        .overrideProvider(DataService)
+        .useValue({
+          getItem: jest.fn(async ({ sk }) =>
+            sk === 'MASTER_SETTING#S1'
+              ? { pk: 'MASTER#source', sk, attributes: {} }
+              : undefined,
+          ),
+        })
+        .compile()
+      try {
+        const handler = moduleRef.get(MasterSfnTaskEventHandler)
+        const copyTo = (tenant: string) =>
+          handler.execute({
+            input: {
+              input: {
+                masterSettingId: 'MASTER#source#MASTER_SETTING#S1',
+                targetTenants: [tenant],
+                copyType: CopyType.DATA_ONLY,
+              },
+            },
+          } as any)
+        await copyTo('target')
+        expect(publishAsync).toHaveBeenCalledWith(
+          expect.objectContaining({ pk: 'MASTER#target', sk: 'S1#group#item' }),
+          expect.anything(),
+        )
+        publishAsync.mockClear()
+        await expect(copyTo('other')).rejects.toThrow(
+          'Invalid code: group#item',
+        )
+        expect(publishAsync).not.toHaveBeenCalled()
+      } finally {
+        await moduleRef.close()
+      }
+    },
+  )
 
   describe('CommandModule.registerAsync guard', () => {
     it('throws a clear error (not supported)', () => {

@@ -6,8 +6,16 @@ import {
   INotification,
   KEY_SEPARATOR,
   SnsService,
+  TaskAlarmReason,
+  TaskDiagnosticAlarmPublisher,
 } from '@mbc-cqrs-serverless/core'
-import { Injectable, Logger, NotFoundException } from '@nestjs/common'
+import {
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  Optional,
+} from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { ulid } from 'ulid'
 
@@ -19,18 +27,48 @@ import { TaskStatusEnum } from './enums/status.enum'
 import { TaskQueueEvent } from './event'
 import { StepFunctionTaskEvent } from './event/task.sfn.event'
 import { ITaskService } from './interfaces/task-service.interface'
+import {
+  MODULE_OPTIONS_TOKEN,
+  TaskModuleOptions,
+} from './task.module-definition'
+import {
+  invalidTaskAlarmPrivacy,
+  readTaskAlarmPrivacy,
+  TASK_ALARM_PRIVACY_REGISTRATION,
+  TaskAlarmPrivacyRegistration,
+} from './task-alarm-privacy'
 
 @Injectable()
 export class TaskService implements ITaskService {
   private readonly logger = new Logger(TaskService.name)
   private readonly tableName: string
   private readonly alarmTopicArn: string
+  readonly alarmMessagePrivacyEnabled: boolean
 
   constructor(
     private readonly dynamoDbService: DynamoDbService,
     private readonly snsService: SnsService,
     private readonly config: ConfigService,
+    @Optional() @Inject(MODULE_OPTIONS_TOKEN) options?: TaskModuleOptions,
+    @Optional()
+    @Inject(TASK_ALARM_PRIVACY_REGISTRATION)
+    registration?: TaskAlarmPrivacyRegistration,
+    @Optional()
+    private readonly diagnosticAlarmPublisher?: TaskDiagnosticAlarmPublisher,
   ) {
+    const profile = readTaskAlarmPrivacy(options)
+    if (registration && registration.profile !== profile)
+      invalidTaskAlarmPrivacy()
+    this.alarmMessagePrivacyEnabled = profile === 'metadata-only-v1'
+    if (
+      this.alarmMessagePrivacyEnabled &&
+      (!registration || diagnosticAlarmPublisher?.enabled !== true)
+    )
+      invalidTaskAlarmPrivacy()
+    Object.defineProperty(this, 'alarmMessagePrivacyEnabled', {
+      writable: false,
+      configurable: false,
+    })
     this.tableName = dynamoDbService.getTableName('tasks')
     this.alarmTopicArn = this.config.get<string>('SNS_ALARM_TOPIC_ARN')
   }
@@ -289,7 +327,11 @@ export class TaskService implements ITaskService {
   async publishAlarm(
     event: TaskQueueEvent | StepFunctionTaskEvent,
     errorDetails: any,
+    reason?: TaskAlarmReason,
   ): Promise<void> {
+    if (this.alarmMessagePrivacyEnabled === true) {
+      return this.diagnosticAlarmPublisher.publishTaskAlarm(reason ?? 'unknown')
+    }
     this.logger.debug('event', event)
     const taskKey =
       event instanceof TaskQueueEvent ? event.taskEvent.taskKey : event.taskKey

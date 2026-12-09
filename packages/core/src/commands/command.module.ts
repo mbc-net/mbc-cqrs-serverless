@@ -1,5 +1,11 @@
 import { DynamicModule, Module } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
 
+import { DynamoDbService } from '../data-store/dynamodb.service'
+import { S3Service } from '../data-store/s3.service'
+import { SessionService } from '../data-store/session.service'
+import { validateStrictInlineOptions } from '../data-store/strict-inline-options'
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 import { ExplorerService } from '../services'
 import { CommandEventHandler } from './command.event.handler'
 import {
@@ -10,8 +16,16 @@ import { CommandService } from './command.service'
 import { DataService } from './data.service'
 import { DataSyncDdsHandler } from './handlers/data-sync-dds.handler'
 import { HistoryService } from './history.service'
+import {
+  namedStrictPublicationProviders,
+  snapshotNamedStrictPublication,
+} from './named-strict-publication.providers'
 import { Repository } from './repository'
 import { TtlService } from './ttl.service'
+
+/** Publication-only boundary; no projection/event-handler exports. */
+@Module({})
+class StrictInlineCommandModule {}
 
 @Module({
   imports: [],
@@ -36,7 +50,77 @@ import { TtlService } from './ttl.service'
 })
 export class CommandModule extends ConfigurableModuleClass {
   static register(options: typeof OPTIONS_TYPE): DynamicModule {
+    const namedOptions = snapshotNamedStrictPublication(options)
+    if (namedOptions) options = namedOptions
+    validateStrictInlineOptions(options.safety)
+    if (
+      (options.safety !== undefined) !==
+      (typeof options.strictDataStoreToken === 'symbol')
+    ) {
+      throw new Error('Strict inline profile requires a domain transport token')
+    }
+    if (!options.safety && options.strictDataStoreToken !== undefined) {
+      throw new Error('Strict inline transport requires a profile')
+    }
+    if (options.safety) {
+      options = Object.freeze({
+        ...options,
+        safety: Object.freeze({ profile: 'strict-inline-v1' as const }),
+      })
+    }
     const module = super.register(options)
+    if (options.safety) {
+      if (
+        options.dataSyncHandlers?.length ||
+        options.skipError ||
+        options.registerEventHandlerAlias === true ||
+        options.disableDefaultHandler === false
+      ) {
+        throw new Error(
+          'Strict inline profile does not support data sync handlers',
+        )
+      }
+      module.providers.push(
+        ExplorerService,
+        CommandService,
+        DataService,
+        TtlService,
+        HistoryService,
+        DataSyncDdsHandler,
+        {
+          provide: DynamoDbService,
+          inject: [
+            ConfigService,
+            S3Service,
+            { token: DiagnosticLogService, optional: true },
+          ],
+          useFactory: (
+            config: ConfigService,
+            s3: S3Service,
+            diagnosticLog?: DiagnosticLogService,
+          ) => new DynamoDbService(config, s3, options.safety, diagnosticLog),
+        },
+        {
+          provide: SessionService,
+          inject: [
+            DynamoDbService,
+            ConfigService,
+            { token: DiagnosticLogService, optional: true },
+          ],
+          useFactory: (
+            dynamo: DynamoDbService,
+            config: ConfigService,
+            diagnosticLog?: DiagnosticLogService,
+          ) => new SessionService(dynamo, config, diagnosticLog),
+        },
+        { provide: options.strictDataStoreToken, useExisting: DynamoDbService },
+      )
+      return {
+        ...module,
+        module: StrictInlineCommandModule,
+        exports: [CommandService, options.strictDataStoreToken],
+      }
+    }
 
     const {
       tableName,
@@ -72,6 +156,12 @@ export class CommandModule extends ConfigurableModuleClass {
     // globally via ModuleRef.get(HandlerClass, { strict: false }).
     if (registerHandlerProviders) {
       module.providers.push(...dataSyncHandlers)
+    }
+
+    if (namedOptions) {
+      const named = namedStrictPublicationProviders(namedOptions)
+      module.providers.push(...named.providers)
+      module.exports = [...(module.exports || []), ...named.exports]
     }
 
     return {

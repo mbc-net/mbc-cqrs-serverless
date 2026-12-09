@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common'
+import { Injectable, Logger, Optional } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 
 import { KEY_SEPARATOR } from '../constants'
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 import { DynamoDbService } from './dynamodb.service'
 import { SessionItem } from './session.interface'
 
@@ -25,6 +26,7 @@ export class SessionService {
   constructor(
     private readonly dynamoDbService: DynamoDbService,
     private readonly config: ConfigService,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
   ) {
     const nodeEnv = this.config.get<string>('NODE_ENV')
     const appName = this.config.get<string>('APP_NAME')
@@ -36,14 +38,42 @@ export class SessionService {
     this.sessionWritesEnabled = !Number.isNaN(ttlMinutes) && ttlMinutes > 0
     this.ttlSeconds = this.sessionWritesEnabled ? ttlMinutes * 60 : 0
 
-    if (this.sessionWritesEnabled) {
-      this.logger.log(
-        `Session table: ${this.sessionTableName}, RYW TTL: ${ttlMinutes}m`,
-      )
+    if (this.dynamoDbService.isStrictInline) {
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('log', {
+          component: 'session',
+          operation: 'write',
+          outcome: 'skipped',
+        })
+      } else {
+        this.logger.log(
+          this.sessionWritesEnabled ? 'session.enabled' : 'session.disabled',
+        )
+      }
+    } else if (this.sessionWritesEnabled) {
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('log', {
+          component: 'session',
+          operation: 'write',
+          outcome: 'completed',
+        })
+      } else {
+        this.logger.log(
+          `Session table: ${this.sessionTableName}, RYW TTL: ${ttlMinutes}m`,
+        )
+      }
     } else {
-      this.logger.log(
-        `Session table: ${this.sessionTableName}, RYW session writes disabled (set RYW_SESSION_TTL_MINUTES to a positive number to enable)`,
-      )
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('log', {
+          component: 'session',
+          operation: 'write',
+          outcome: 'skipped',
+        })
+      } else {
+        this.logger.log(
+          `Session table: ${this.sessionTableName}, RYW session writes disabled (set RYW_SESSION_TTL_MINUTES to a positive number to enable)`,
+        )
+      }
     }
   }
 
@@ -78,9 +108,19 @@ export class SessionService {
     version: number,
   ): Promise<void> {
     if (!this.sessionWritesEnabled) {
-      this.logger.debug(
-        'session put skipped: RYW_SESSION_TTL_MINUTES not enabled',
-      )
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('debug', {
+          component: 'session',
+          operation: 'write',
+          outcome: 'skipped',
+        })
+      } else {
+        this.logger.debug(
+          this.dynamoDbService.isStrictInline
+            ? 'session.put.skipped'
+            : 'session put skipped: RYW_SESSION_TTL_MINUTES not enabled',
+        )
+      }
       return
     }
     const item: SessionItem = {
@@ -89,7 +129,27 @@ export class SessionService {
       version,
       ttl: this.calculateTtl(),
     }
-    this.logger.debug('session put::', item)
+    if (this.dynamoDbService.isStrictInline) {
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('debug', {
+          component: 'session',
+          operation: 'write',
+          outcome: 'completed',
+        })
+      } else {
+        this.logger.debug('session.put')
+      }
+    } else {
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('debug', {
+          component: 'session',
+          operation: 'write',
+          outcome: 'completed',
+        })
+      } else {
+        this.logger.debug('session put::', item)
+      }
+    }
     await this.dynamoDbService.putItem(this.sessionTableName, item)
   }
 
@@ -134,9 +194,19 @@ export class SessionService {
     try {
       await this.dynamoDbService.deleteItem(this.sessionTableName, key)
     } catch (error) {
-      this.logger.warn(
-        `Failed to delete RYW session (non-fatal): ${error instanceof Error ? error.message : 'Unknown error'}`,
-      )
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('warn', {
+          component: 'session',
+          operation: 'write',
+          outcome: 'failed',
+        })
+      } else {
+        this.logger.warn(
+          this.dynamoDbService.isStrictInline
+            ? 'session.delete.failed'
+            : `Failed to delete RYW session (non-fatal): ${error instanceof Error ? error.message : 'Unknown error'}`,
+        )
+      }
     }
   }
 

@@ -84,6 +84,7 @@ export class MasterModule extends ConfigurableModuleClass {
   /** Wires the controllers and the copy task; shared by register and registerAsync. */
   private static wireFeatures(
     options: {
+      masterDataService?: Type<MasterDataService>
       enableController?: boolean
       enableCopyTask?: boolean
       controllerAuth?: MasterModuleOptions['controllerAuth']
@@ -93,6 +94,12 @@ export class MasterModule extends ConfigurableModuleClass {
     controllers: Type<any>[],
     imports: NonNullable<DynamicModule['imports']>,
   ): void {
+    if (options.masterDataService) {
+      providers.push({
+        provide: MasterDataService,
+        useClass: options.masterDataService,
+      })
+    }
     if (options.enableController) {
       controllers.push(
         MasterAccessController,

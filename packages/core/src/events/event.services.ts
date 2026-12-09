@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common'
+import { Injectable, Logger, Optional } from '@nestjs/common'
 import {
   DynamoDBStreamEvent,
   EventBridgeEvent,
@@ -7,6 +7,7 @@ import {
   SQSEvent,
 } from 'aws-lambda'
 
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 import { IEvent, IEventFactory, StepFunctionsEvent } from '../interfaces'
 import { DefaultEventFactory } from './default-event-factory'
 import { EventBus } from './event-bus'
@@ -18,7 +19,10 @@ export class EventService {
   private readonly logger = new Logger(EventService.name)
   private [EVENT_FACTORY]: IEventFactory
 
-  constructor(private readonly eventBus: EventBus) {
+  constructor(
+    private readonly eventBus: EventBus,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
+  ) {
     this.setDefaultEventFactory()
   }
 
@@ -35,13 +39,29 @@ export class EventService {
   }
 
   async handleSnsEvent(raw: SNSEvent) {
-    this.logger.debug('handleSnsEvent::', raw)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'event',
+        operation: 'receive',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('handleSnsEvent::', raw)
+    }
     const events = await this.eventFactory.transformSns(raw)
     return this.execute(events)
   }
 
   async handleSqsEvent(raw: SQSEvent) {
-    this.logger.debug('handleSqsEvent::', raw)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'event',
+        operation: 'receive',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('handleSqsEvent::', raw)
+    }
     // TODO Implementing partial batch responses
     // https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html#services-sqs-batchfailurereporting
     const events = await this.eventFactory.transformSqs(raw)
@@ -49,25 +69,57 @@ export class EventService {
   }
 
   async handleDynamoDBEvent(raw: DynamoDBStreamEvent) {
-    this.logger.debug('handleDynamoDBEvent::', raw)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'event',
+        operation: 'receive',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('handleDynamoDBEvent::', raw)
+    }
     const events = await this.eventFactory.transformDynamodbStream(raw)
     return this.execute(events)
   }
 
   async handleEventBridgeEvent(raw: EventBridgeEvent<any, any>) {
-    this.logger.debug('handleEventBridgeEvent::', raw)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'event',
+        operation: 'receive',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('handleEventBridgeEvent::', raw)
+    }
     const events = await this.eventFactory.transformEventBridge(raw)
     return this.execute(events)
   }
 
   async handleStepFunctionsEvent(raw: StepFunctionsEvent<any>) {
-    this.logger.debug('handleStepFunctionsEvent::', raw)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'event',
+        operation: 'receive',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('handleStepFunctionsEvent::', raw)
+    }
     const events = await this.eventFactory.transformStepFunction(raw)
     return this.execute(events)
   }
 
   async handleS3Event(raw: S3Event) {
-    this.logger.debug('handleS3Event::', raw)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'event',
+        operation: 'receive',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('handleS3Event::', raw)
+    }
     const events = await this.eventFactory.transformS3(raw)
     return this.execute(events)
   }

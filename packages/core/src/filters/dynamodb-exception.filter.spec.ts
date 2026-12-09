@@ -1,7 +1,16 @@
-import { TransactionCanceledException } from '@aws-sdk/client-dynamodb'
-import { Controller, INestApplication, Param, Post } from '@nestjs/common'
+import {
+  ConditionalCheckFailedException,
+  TransactionCanceledException,
+} from '@aws-sdk/client-dynamodb'
+import {
+  Controller,
+  INestApplication,
+  Param,
+  Post,
+  UseFilters,
+} from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
-import { HttpAdapterHost } from '@nestjs/core'
+import { APP_FILTER, HttpAdapterHost } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
 import request from 'supertest'
 
@@ -76,5 +85,58 @@ describe('HTTP responses for admitted command persistence', () => {
       statusCode: 409,
       message: 'Command admission rejected',
     })
+  })
+})
+
+describe('DynamoDBExceptionFilter dependency injection', () => {
+  @Controller()
+  @UseFilters(DynamoDBExceptionFilter)
+  class FilteredController {
+    @Post('conflict')
+    conflict() {
+      throw new ConditionalCheckFailedException({
+        message: 'conflict',
+        $metadata: {},
+      })
+    }
+  }
+
+  it('resolves when applied by class through @UseFilters', async () => {
+    const module = await Test.createTestingModule({
+      controllers: [FilteredController],
+    }).compile()
+    const app = module.createNestApplication({ logger: false })
+    try {
+      await app.init()
+      await request(app.getHttpServer()).post('/conflict').expect(409)
+    } finally {
+      await app.close()
+    }
+  })
+
+  @Controller('global')
+  class UnfilteredController {
+    @Post('conflict')
+    conflict() {
+      throw new ConditionalCheckFailedException({
+        message: 'conflict',
+        $metadata: {},
+      })
+    }
+  }
+
+  it('resolves when registered as APP_FILTER with useClass', async () => {
+    // No @UseFilters here, so only the global registration can produce 409.
+    const module = await Test.createTestingModule({
+      controllers: [UnfilteredController],
+      providers: [{ provide: APP_FILTER, useClass: DynamoDBExceptionFilter }],
+    }).compile()
+    const app = module.createNestApplication({ logger: false })
+    try {
+      await app.init()
+      await request(app.getHttpServer()).post('/global/conflict').expect(409)
+    } finally {
+      await app.close()
+    }
   })
 })

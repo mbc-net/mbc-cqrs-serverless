@@ -12,6 +12,10 @@ import {
   TASK_QUEUE_EVENT_FACTORY,
 } from './task.module-definition'
 import { TaskService } from './task.service'
+import {
+  snapshotTaskAlarmPrivacyOptions,
+  TASK_ALARM_PRIVACY_REGISTRATION,
+} from './task-alarm-privacy'
 
 @Module({
   imports: [DataStoreModule, QueueModule],
@@ -26,11 +30,17 @@ import { TaskService } from './task.service'
 })
 export class TaskModule extends ConfigurableModuleClass {
   static register(options: typeof OPTIONS_TYPE): DynamicModule {
+    const snapshot = snapshotTaskAlarmPrivacyOptions(options)
+    options = snapshot.options
     const module = super.register(options)
 
     if (!module.providers) {
       module.providers = []
     }
+    module.providers.push({
+      provide: TASK_ALARM_PRIVACY_REGISTRATION,
+      useValue: snapshot.registration,
+    })
     module.providers.push({
       provide: TASK_QUEUE_EVENT_FACTORY,
       useClass: options.taskQueueEventFactory,

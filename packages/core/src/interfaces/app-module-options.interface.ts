@@ -13,6 +13,10 @@ import { EnvironmentVariables } from '../env.validation'
  * })
  */
 export interface AppModuleOptions {
+  /** SDK core diagnostic logs only; operational wire payloads are unchanged. */
+  diagnosticLogPrivacy?: 'metadata-only-v1'
+  /** Core-command SNS alarm bodies only; requires diagnosticLogPrivacy. */
+  alarmMessagePrivacy?: 'metadata-only-v1'
   /** The root NestJS module class */
   rootModule: any
   /** Optional custom environment variables class for validation */

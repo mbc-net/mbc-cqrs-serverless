@@ -21,6 +21,7 @@ import {
   UserContext,
 } from '../context'
 import { ROLE_METADATA } from '../decorators'
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -29,6 +30,7 @@ export class RolesGuard implements CanActivate {
   constructor(
     protected reflector: Reflector,
     @Optional() protected registry?: GroupRoleResolverRegistry,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -177,7 +179,16 @@ export class RolesGuard implements CanActivate {
         claims,
       })
     } catch (err) {
-      this.logger.error('GroupRoleResolver.resolveRoles failed', err)
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('error', {
+          component: 'authorization',
+          operation: 'validate',
+          outcome: 'failed',
+          errorCategory: 'unexpected',
+        })
+      } else {
+        this.logger.error('GroupRoleResolver.resolveRoles failed', err)
+      }
       throw err
     }
   }

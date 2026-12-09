@@ -288,6 +288,37 @@ const src = readFileSync('src/master/handler/master-rds.handler.ts', 'utf8')
 expect(src.match(/systemId: getSystemId\(cmd\)/g)).toHaveLength(2)
 ```
 
+## Keep composite codes in `masterCode`
+
+The RDS handler template derives `masterCode` from every sort key segment after
+the setting code (`skSplit.slice(1).join(KEY_SEPARATOR)`) and writes it on both
+`update` and `create`. Earlier templates stored only the second segment
+(`skSplit[1]`), which truncates composite codes such as personal settings
+(`USER#<id>#<code>`) or codes admitted by a `validateDataWriteKey` override
+(`group#item`), and lets them collide on
+`@@unique([tenantCode, masterTypeCode, masterCode])`.
+
+**Applications generated earlier must apply the same change to their own
+`src/master/handler/master-rds.handler.ts`, because `update-scheme.ts` does not
+replace an existing handler.** Do it before overriding `validateDataWriteKey` to
+admit composite codes:
+
+```ts
+const masterCode = skSplit.slice(1).join(KEY_SEPARATOR)
+update: { /* ... */ masterCode },
+create: { /* ... */ masterCode },
+```
+
+Register your `MasterDataService` subclass as the `masterDataService` option of
+`MasterModule.register` or `MasterModule.registerAsync`. The built-in routes and
+copy task then use its `validateDataWriteKey` override. The copy task checks the
+destination tenant when creating a row, and bulk writes validate generated codes
+and resolved tenants before publishing Master data commands.
+
+Rows projected by the old handler are repaired when their command is processed
+again (the `update` branch now rewrites `masterCode`). Rows that are not
+republished keep the truncated value until they are re-synced.
+
 ## Publish changes to SNS
 
 Write an ordinary `IDataSyncHandler` and register it in `dataSyncHandlers`.
