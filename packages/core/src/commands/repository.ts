@@ -1,8 +1,9 @@
-import { Inject, Injectable, Logger } from '@nestjs/common'
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common'
 
 import { KEY_SEPARATOR } from '../constants'
 import { getUserContext } from '../context/user'
 import { SessionService } from '../data-store/session.service'
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 import {
   addSortKeyVersion,
   generateId,
@@ -62,6 +63,7 @@ export class Repository {
     private readonly dataService: DataService,
     private readonly commandService: CommandService,
     private readonly sessionService: SessionService,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
   ) {
     this.moduleTableName = this.options.tableName
   }
@@ -85,10 +87,18 @@ export class Repository {
       )
 
       if (session) {
-        this.logger.debug(
-          `getItem session merge — version ${session.version}`,
-          key,
-        )
+        if (this.diagnosticLog?.enabled === true) {
+          this.diagnosticLog.emit('debug', {
+            component: 'projection',
+            operation: 'read',
+            outcome: 'started',
+          })
+        } else {
+          this.logger.debug(
+            `getItem session merge — version ${session.version}`,
+            key,
+          )
+        }
 
         // Fetch existing data FIRST to check if the session is stale
         const existing = await this.dataService.getItem(key)
@@ -175,9 +185,17 @@ export class Repository {
     )
     if (!sessions.length) return baseResult
 
-    this.logger.debug(`listItemsByPk merge — ${sessions.length} sessions`, {
-      pk,
-    })
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'projection',
+        operation: 'read',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug(`listItemsByPk merge — ${sessions.length} sessions`, {
+        pk,
+      })
+    }
 
     // Map preserves insertion order for existing items
     const itemMap = new Map<string, DataEntity>(
@@ -307,9 +325,17 @@ export class Repository {
     )
     if (!sessions.length) return baseResult
 
-    this.logger.debug(`listItems merge — ${sessions.length} sessions`, {
-      tenantCode,
-    })
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'projection',
+        operation: 'read',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug(`listItems merge — ${sessions.length} sessions`, {
+        tenantCode,
+      })
+    }
 
     const itemMap = new Map<string, TItem>(
       baseResult.items.map((item) => [item.id, item]),

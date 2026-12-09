@@ -1,5 +1,6 @@
 import { Global, Logger, Module, OnApplicationBootstrap } from '@nestjs/common'
 
+import { EventSourceExceptionFilter } from '../filters/event-source-exception.filter'
 import { ExplorerService } from '../services'
 import { EventController } from './event.controller'
 import { EventService } from './event.services'
@@ -8,7 +9,12 @@ import { EventBus } from './event-bus'
 @Global()
 @Module({
   controllers: [EventController],
-  providers: [EventBus, ExplorerService, EventService],
+  providers: [
+    EventBus,
+    ExplorerService,
+    EventService,
+    EventSourceExceptionFilter,
+  ],
   exports: [EventBus, EventService],
 })
 export class EventModule implements OnApplicationBootstrap {

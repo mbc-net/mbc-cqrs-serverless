@@ -1,8 +1,9 @@
-import { Logger } from '@nestjs/common'
+import { Logger, Optional } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 
 import { DynamoDbService } from '../data-store'
 import { EventHandler } from '../decorators'
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 import { IEventHandler } from '../interfaces'
 import { StepFunctionService } from '../step-func/step-function.service'
 import { DataSyncNewCommandEvent } from './data-sync.new.event'
@@ -18,12 +19,21 @@ export class DataSyncNewCommandEventHandler
     private readonly config: ConfigService,
     private readonly sfnService: StepFunctionService,
     private readonly dynamoDbService: DynamoDbService,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
   ) {
     this.sfnArn = config.get('SFN_COMMAND_ARN')
   }
 
   async execute(event: DataSyncNewCommandEvent): Promise<any> {
-    this.logger.debug('executing::', event)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'workflow',
+        operation: 'dispatch',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('executing::', event)
+    }
     const moduleName = this.dynamoDbService.getModuleName(event.tableName)
     const ddbKeys = event.dynamodb?.Keys
     const ddbRecordId = `${ddbKeys.pk?.S || 'pk'}-${ddbKeys.sk?.S || 'sk'}`
@@ -57,11 +67,20 @@ export class DataSyncNewCommandEventHandler
       const isOffline =
         process.env.IS_OFFLINE === 'true' || process.env.IS_OFFLINE === '1'
       if (error?.name === 'StateMachineDoesNotExist' && isOffline) {
-        this.logger.warn(
-          `State machine not found (ARN: ${this.sfnArn}). ` +
-            'This may happen during local development if the state machine is not yet registered. ' +
-            `Skipping execution for: ${sfnExecName}`,
-        )
+        if (this.diagnosticLog?.enabled === true) {
+          this.diagnosticLog.emit('warn', {
+            component: 'workflow',
+            operation: 'dispatch',
+            outcome: 'skipped',
+            errorCategory: 'dependency-unavailable',
+          })
+        } else {
+          this.logger.warn(
+            `State machine not found (ARN: ${this.sfnArn}). ` +
+              'This may happen during local development if the state machine is not yet registered. ' +
+              `Skipping execution for: ${sfnExecName}`,
+          )
+        }
         return
       }
       throw error

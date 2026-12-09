@@ -2,15 +2,58 @@ import {
   ConditionalCheckFailedException,
   DynamoDBServiceException,
 } from '@aws-sdk/client-dynamodb'
-import { ArgumentsHost, Catch, HttpStatus, Logger } from '@nestjs/common'
+import {
+  ArgumentsHost,
+  Catch,
+  HttpStatus,
+  Logger,
+  Optional,
+} from '@nestjs/common'
+import { HttpServer } from '@nestjs/common'
 import { BaseExceptionFilter } from '@nestjs/core'
 import { Response } from 'express'
+
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 
 @Catch(DynamoDBServiceException)
 export class DynamoDBExceptionFilter extends BaseExceptionFilter {
   private readonly logger = new Logger(DynamoDBExceptionFilter.name)
 
-  catch(exception: DynamoDBServiceException, host: ArgumentsHost) {
+  constructor(
+    httpAdapter?: HttpServer,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
+  ) {
+    super(httpAdapter)
+  }
+
+  private safeResponse(response: Response, status: number) {
+    return response
+      .status(status)
+      .json({ statusCode: status, message: 'Database operation failed' })
+  }
+
+  catch(
+    exception: DynamoDBServiceException,
+    host: ArgumentsHost,
+  ): Response | void {
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('error', {
+        component: 'store',
+        operation: 'write',
+        outcome: 'failed',
+        errorCategory:
+          exception instanceof ConditionalCheckFailedException
+            ? 'version-conflict'
+            : 'unexpected',
+      })
+      const response = host.switchToHttp().getResponse<Response>()
+      return this.safeResponse(
+        response,
+        exception instanceof ConditionalCheckFailedException
+          ? HttpStatus.CONFLICT
+          : HttpStatus.INTERNAL_SERVER_ERROR,
+      )
+    }
     this.logger.error(exception)
     const ctx = host.switchToHttp()
     const response = ctx.getResponse<Response>()
@@ -26,6 +69,9 @@ export class DynamoDBExceptionFilter extends BaseExceptionFilter {
     exception: ConditionalCheckFailedException,
     response: Response,
   ) {
+    if (this.diagnosticLog?.enabled === true) {
+      return this.safeResponse(response, HttpStatus.CONFLICT)
+    }
     const status = HttpStatus.CONFLICT
     response.status(status).json({
       statusCode: status,
@@ -34,6 +80,9 @@ export class DynamoDBExceptionFilter extends BaseExceptionFilter {
   }
 
   catchValueTooLong(exception: DynamoDBServiceException, response: Response) {
+    if (this.diagnosticLog?.enabled === true) {
+      return this.safeResponse(response, HttpStatus.BAD_REQUEST)
+    }
     const status = HttpStatus.BAD_REQUEST
     response.status(status).json({
       statusCode: status,
@@ -42,6 +91,9 @@ export class DynamoDBExceptionFilter extends BaseExceptionFilter {
   }
 
   catchNotFound(exception: DynamoDBServiceException, response: Response) {
+    if (this.diagnosticLog?.enabled === true) {
+      return this.safeResponse(response, HttpStatus.NOT_FOUND)
+    }
     const status = HttpStatus.NOT_FOUND
     response.status(status).json({
       statusCode: status,
@@ -50,6 +102,12 @@ export class DynamoDBExceptionFilter extends BaseExceptionFilter {
   }
 
   unhandledException(exception: DynamoDBServiceException, host: ArgumentsHost) {
+    if (this.diagnosticLog?.enabled === true) {
+      return this.safeResponse(
+        host.switchToHttp().getResponse<Response>(),
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      )
+    }
     // default 500 error code
     super.catch(exception, host)
   }

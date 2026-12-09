@@ -6,6 +6,7 @@ import { ITaskQueueEventFactory } from './event/task.queue.event-factory.interfa
 export const TASK_QUEUE_EVENT_FACTORY = 'TaskQueueEventFactoryInjectToken'
 
 export interface TaskModuleOptions {
+  alarmMessagePrivacy?: 'metadata-only-v1'
   taskQueueEventFactory: Type<ITaskQueueEventFactory>
   enableController?: boolean
 }

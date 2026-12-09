@@ -1,23 +1,27 @@
-import { Catch } from '@nestjs/common'
+import { ArgumentsHost, Catch, Optional } from '@nestjs/common'
 import { ExternalExceptionFilter } from '@nestjs/core/exceptions/external-exception-filter'
 
-// import { Response } from 'express'
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 import { EventSourceException } from '../exceptions'
 
 @Catch(EventSourceException)
-export class EventSourceExceptionFilter extends ExternalExceptionFilter<EventSourceException> {}
-// export class EventSourceExceptionFilter extends BaseExceptionFilter {
-//   private readonly logger = new Logger(EventSourceExceptionFilter.name)
+export class EventSourceExceptionFilter extends ExternalExceptionFilter<EventSourceException> {
+  constructor(
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
+  ) {
+    super()
+  }
 
-//   catch(exception: EventSourceException, host: ArgumentsHost) {
-//     this.logger.error(exception)
-//     const ctx = host.switchToHttp()
-//     const response = ctx.getResponse<Response>()
-
-//     response.status(HttpStatus.INTERNAL_SERVER_ERROR).send(exception.message)
-//   }
-
-//   cleanUpException(exception: EventSourceException): string {
-//     return exception.toString().replace(/\n/g, '')
-//   }
-// }
+  catch(exception: EventSourceException, host: ArgumentsHost) {
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('error', {
+        component: 'event',
+        operation: 'dispatch',
+        outcome: 'failed',
+        errorCategory: 'unexpected',
+      })
+      throw new EventSourceException(new Error('Event processing failed'))
+    }
+    return super.catch(exception, host)
+  }
+}

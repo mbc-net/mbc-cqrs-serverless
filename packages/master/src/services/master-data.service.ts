@@ -247,6 +247,21 @@ export class MasterDataService implements IMasterDataService {
     return this.createOrUpsert(createDto, opts, { throwIfExists: false })
   }
 
+  /** Synchronous server-owned namespace policy; the default key guards stay intact. */
+  protected validateDataWriteKey(
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    item: Readonly<{
+      settingCode: string
+      code?: string
+      tenantCode?: string
+    }>,
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    invokeContext: IInvoke,
+    validateDefault: () => void,
+  ): void {
+    validateDefault()
+  }
+
   private async createOrUpsert(
     createDto: CreateMasterDataDto,
     opts: MasterWriteOptions,
@@ -258,8 +273,10 @@ export class MasterDataService implements IMasterDataService {
         systemId?: unknown
       }
     const { settingCode, code, tenantCode } = dto
-    assertValidSettingCode(settingCode)
-    assertValidDataCode(code)
+    this.validateDataWriteKey(dto, opts.invokeContext, () => {
+      assertValidSettingCode(settingCode)
+      assertValidDataCode(code)
+    })
     const pk = generateMasterPk(tenantCode)
     const sk = generateMasterDataSk(settingCode, code)
     const id = generateId(pk, sk)
@@ -459,7 +476,11 @@ export class MasterDataService implements IMasterDataService {
 
   async createBulk(createDto: MasterDataCreateBulkDto, invokeContext: IInvoke) {
     // Before any item runs: Promise.all would let valid items write next to a rejected one.
-    createDto.items.forEach(assertValidDataItemKey)
+    createDto.items.forEach((item) =>
+      this.validateDataWriteKey(item, invokeContext, () =>
+        assertValidDataItemKey(item),
+      ),
+    )
     return Promise.all(
       createDto.items.map((item) => this.createSetting(item, invokeContext)),
     )
@@ -503,7 +524,11 @@ export class MasterDataService implements IMasterDataService {
   }
 
   async upsertBulk(createDto: MasterDataCreateBulkDto, invokeContext: IInvoke) {
-    createDto.items.forEach(assertValidDataItemKey)
+    createDto.items.forEach((item) =>
+      this.validateDataWriteKey(item, invokeContext, () =>
+        assertValidDataItemKey(item),
+      ),
+    )
     if (this.access?.isEnabled()) {
       // Check every item first so a forbidden one leaves nothing half-written.
       const { tenantCode } = getUserContext(invokeContext)

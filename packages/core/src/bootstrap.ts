@@ -11,6 +11,9 @@ import { firstValueFrom, ReplaySubject } from 'rxjs'
 
 import { AppModule } from './app.module'
 import { HEADER_TENANT_CODE } from './constants'
+import { snapshotCoreAlarmPrivacyOptions } from './diagnostics/core-alarm-privacy-policy'
+import { DiagnosticLogService } from './diagnostics/diagnostic-log.service'
+import { createDiagnosticAdapterLog } from './diagnostics/diagnostic-log-adapter'
 import { Environment } from './env.validation'
 import { DynamoDBExceptionFilter } from './filters'
 import { IS_LAMBDA_RUNNING } from './helpers'
@@ -19,17 +22,25 @@ import { AppLogLevel, getLogLevels, RequestLogger } from './services'
 
 const serverSubject = new ReplaySubject<Handler>()
 
-async function bootstrap(opts: AppModuleOptions) {
+async function bootstrap(
+  opts: AppModuleOptions,
+  diagnosticLog?: DiagnosticLogService,
+) {
   const logLevel: AppLogLevel =
     (process.env.LOG_LEVEL as AppLogLevel) ?? 'verbose'
-  const logger = new RequestLogger('main', {
-    logLevels: getLogLevels(logLevel),
-    timestamp: logLevel === 'verbose' || logLevel === 'debug',
-  })
+  const logger = new RequestLogger(
+    'main',
+    {
+      logLevels: getLogLevels(logLevel),
+      timestamp: logLevel === 'verbose' || logLevel === 'debug',
+    },
+    diagnosticLog,
+  )
 
   const app = await NestFactory.create(AppModule.forRoot(opts), {
     cors: true,
     logger,
+    ...(diagnosticLog?.enabled === true ? { abortOnError: false } : {}),
   })
 
   const configService = app.get(ConfigService)
@@ -49,7 +60,7 @@ async function bootstrap(opts: AppModuleOptions) {
   app.useGlobalInterceptors(new ClassSerializerInterceptor(app.get(Reflector)))
 
   const { httpAdapter } = app.get(HttpAdapterHost)
-  app.useGlobalFilters(new DynamoDBExceptionFilter(httpAdapter))
+  app.useGlobalFilters(new DynamoDBExceptionFilter(httpAdapter, diagnosticLog))
 
   //swagger init
   if (configService.get<Environment>('NODE_ENV') === Environment.Local) {
@@ -122,6 +133,12 @@ async function bootstrap(opts: AppModuleOptions) {
     logSettings: {
       level: logLevel,
     },
+    ...(diagnosticLog?.enabled === true
+      ? {
+          log: createDiagnosticAdapterLog(diagnosticLog),
+          respondWithErrors: false,
+        }
+      : {}),
   })
 }
 
@@ -135,6 +152,39 @@ async function bootstrap(opts: AppModuleOptions) {
  * @see https://docs.aws.amazon.com/lambda/latest/dg/nodejs-handler.html
  */
 export function createHandler(opts: AppModuleOptions): Handler {
+  const snapshot = snapshotCoreAlarmPrivacyOptions(opts)
+  if (snapshot.policy.enabled) {
+    const diagnosticLog = new DiagnosticLogService(snapshot.policy)
+    // Observe failure immediately without retaining the original error or
+    // creating an unhandled rejection while no invocation is waiting yet.
+    const ready = bootstrap(snapshot.options, diagnosticLog).then(
+      (server) => ({ server }),
+      () => {
+        diagnosticLog.emit('error', {
+          component: 'bootstrap',
+          operation: 'initialize',
+          outcome: 'failed',
+          errorCategory: 'dependency-unavailable',
+        })
+        return { server: undefined }
+      },
+    )
+    return async (event: any, context: Context) => {
+      const { server } = await ready
+      if (!server) throw new Error('Core application bootstrap failed')
+      try {
+        return await server(event, context, null)
+      } catch {
+        diagnosticLog.emit('error', {
+          component: 'event',
+          operation: 'dispatch',
+          outcome: 'failed',
+          errorCategory: 'unexpected',
+        })
+        throw new Error('Event processing failed')
+      }
+    }
+  }
   // Do not wait for lambdaHandler to be called before bootstrapping Nest.
   bootstrap(opts).then((server) => serverSubject.next(server))
 

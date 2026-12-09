@@ -64,7 +64,13 @@ export class TaskSfnEventHandler
         this.taskService.updateSubTaskStatus(taskKey, TaskStatusEnum.FAILED, {
           error: (error as Error).stack,
         }),
-        this.taskService.publishAlarm(event, (error as Error).stack),
+        this.taskService.alarmMessagePrivacyEnabled === true
+          ? this.taskService.publishAlarm(
+              event,
+              undefined,
+              'task-subtask-failed',
+            )
+          : this.taskService.publishAlarm(event, (error as Error).stack),
       ])
       // throw error // continue sfn regardless of whether they would succeed or fail
     }

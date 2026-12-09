@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common'
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 
 import {
@@ -7,6 +7,8 @@ import {
 } from '../command-events/data-sync.sfn.event'
 import { DataSyncCommandSfnName } from '../command-events/sfn-name.enum'
 import { S3Service } from '../data-store'
+import { CoreAlarmPrivacyService } from '../diagnostics/core-alarm-privacy.service'
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 import { addSortKeyVersion, removeSortKeyVersion } from '../helpers/key'
 import {
   CommandModel,
@@ -14,6 +16,7 @@ import {
   DetailKey,
   INotification,
 } from '../interfaces'
+import { CoreCommandAlarmReason } from '../interfaces/core-command-alarm.interface'
 import { SnsService } from '../queue'
 import { StepFunctionService } from '../step-func/step-function.service'
 import { MODULE_OPTIONS_TOKEN } from './command.module-definition'
@@ -37,6 +40,8 @@ export class CommandEventHandler {
     private readonly snsService: SnsService,
     private readonly config: ConfigService,
     private readonly sfnService: StepFunctionService,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
+    @Optional() private readonly coreAlarmPrivacy?: CoreAlarmPrivacyService,
   ) {
     this.logger = new Logger(
       `${CommandEventHandler.name}:${this.options.tableName}`,
@@ -47,7 +52,15 @@ export class CommandEventHandler {
   async execute(
     event: DataSyncCommandSfnEvent,
   ): Promise<StepFunctionStateInput | StepFunctionStateInput[]> {
-    this.logger.debug('executing::', event)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'workflow',
+        operation: 'write',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('executing::', event)
+    }
     await this.commandService.updateStatus(
       event.commandKey,
       getCommandStatus(event.stepStateName, CommandStatus.STATUS_STARTED),
@@ -68,7 +81,11 @@ export class CommandEventHandler {
         getCommandStatus(event.stepStateName, CommandStatus.STATUS_FAILED),
         event.commandRecord.requestId,
       )
-      await this.publishAlarmSafely(event, (error as Error).stack)
+      if (this.coreAlarmPrivacy?.enabled === true) {
+        await this.publishAlarmSafely(event, undefined, 'step-failed')
+      } else {
+        await this.publishAlarmSafely(event, (error as Error).stack)
+      }
       throw error
     }
   }
@@ -106,7 +123,15 @@ export class CommandEventHandler {
   protected async waitConfirmToken(
     event: DataSyncCommandSfnEvent,
   ): Promise<StepFunctionStateInput> {
-    this.logger.debug('waitConfirmToken::', event)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'workflow',
+        operation: 'resume',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('waitConfirmToken::', event)
+    }
 
     await this.commandService.updateTaskToken(event.commandKey, event.taskToken)
 
@@ -135,15 +160,31 @@ export class CommandEventHandler {
         // After app + SDK retries, treat as persistent degradation of the
         // self-resume backstop — do not fail the step (token already stored).
         prevReadFailed = true
-        this.logger.error(
-          `[${event.commandKey.pk}] Could not read predecessor status for command v${event.commandRecord.version} after retries, self-resume backstop degraded: ` +
-            `${e instanceof Error ? e.message : 'Unknown error'}`,
-          e instanceof Error ? e.stack : undefined,
-        )
-        await this.publishAlarmSafely(event, {
-          self_resume_predecessor_read_failed: true,
-          cause: e instanceof Error ? e.message : String(e),
-        })
+        if (this.diagnosticLog?.enabled === true) {
+          this.diagnosticLog.emit('error', {
+            component: 'workflow',
+            operation: 'resume',
+            outcome: 'failed',
+          })
+        } else {
+          this.logger.error(
+            `[${event.commandKey.pk}] Could not read predecessor status for command v${event.commandRecord.version} after retries, self-resume backstop degraded: ` +
+              `${e instanceof Error ? e.message : 'Unknown error'}`,
+            e instanceof Error ? e.stack : undefined,
+          )
+        }
+        if (this.coreAlarmPrivacy?.enabled === true) {
+          await this.publishAlarmSafely(
+            event,
+            undefined,
+            'predecessor-read-failed',
+          )
+        } else {
+          await this.publishAlarmSafely(event, {
+            self_resume_predecessor_read_failed: true,
+            cause: e instanceof Error ? e.message : String(e),
+          })
+        }
       }
 
       // A successful read that returns no row is not the same as "predecessor
@@ -151,10 +192,18 @@ export class CommandEventHandler {
       // version > 1 the predecessor row must exist. Surface it instead of
       // letting it fall through the same silent path as normal waiting.
       if (!prevReadFailed && !prevCommand) {
-        this.logger.warn(
-          `[${event.commandKey.pk}] Predecessor command v${event.commandRecord.version - 1} not found (sk: ${prevSk}) — ` +
-            `self-resume backstop cannot evaluate predecessor status`,
-        )
+        if (this.diagnosticLog?.enabled === true) {
+          this.diagnosticLog.emit('warn', {
+            component: 'workflow',
+            operation: 'resume',
+            outcome: 'unknown',
+          })
+        } else {
+          this.logger.warn(
+            `[${event.commandKey.pk}] Predecessor command v${event.commandRecord.version - 1} not found (sk: ${prevSk}) — ` +
+              `self-resume backstop cannot evaluate predecessor status`,
+          )
+        }
       }
 
       // Limitation: self-resume only when predecessor status is finish:STARTED
@@ -176,20 +225,39 @@ export class CommandEventHandler {
         prevCommand?.status === finishFinished
 
       if (prevEnteredFinish) {
-        this.logger.log(
-          `[${event.commandKey.pk}] Prev command already in finish step — self-resuming v${event.commandRecord.version}`,
-        )
+        if (this.diagnosticLog?.enabled === true) {
+          this.diagnosticLog.emit('log', {
+            component: 'workflow',
+            operation: 'resume',
+            outcome: 'started',
+          })
+        } else {
+          this.logger.log(
+            `[${event.commandKey.pk}] Prev command already in finish step — self-resuming v${event.commandRecord.version}`,
+          )
+        }
         try {
           await this.sfnService.resumeExecution(event.taskToken, {
             result: 'resumed_by_prev_version',
             prevVersion: event.commandRecord.version - 1,
           })
         } catch (e) {
-          await this.handleResumeExecutionError(event, e, {
-            benignNames: new Set(['TaskDoesNotExist', 'TaskTimedOut']),
-            logContext: `[${event.commandKey.pk}] Self-resume for v${event.commandRecord.version}`,
-            alarmPayload: { self_resume_failed: true },
-          })
+          if (this.coreAlarmPrivacy?.enabled === true) {
+            await this.handleResumeExecutionError(
+              event,
+              e,
+              {
+                benignNames: new Set(['TaskDoesNotExist', 'TaskTimedOut']),
+              },
+              'self-resume-failed',
+            )
+          } else {
+            await this.handleResumeExecutionError(event, e, {
+              benignNames: new Set(['TaskDoesNotExist', 'TaskTimedOut']),
+              logContext: `[${event.commandKey.pk}] Self-resume for v${event.commandRecord.version}`,
+              alarmPayload: { self_resume_failed: true },
+            })
+          }
         }
       }
     }
@@ -248,13 +316,29 @@ export class CommandEventHandler {
   protected async checkVersion(
     event: DataSyncCommandSfnEvent,
   ): Promise<StepFunctionStateInput> {
-    this.logger.debug('Checking version::', event.commandRecord)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'workflow',
+        operation: 'read',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('Checking version::', event.commandRecord)
+    }
     const sk = removeSortKeyVersion(event.commandRecord.sk)
     const data = await this.dataService.getItem({
       pk: event.commandRecord.pk,
       sk,
     })
-    this.logger.debug('Checking version for data::', data)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'workflow',
+        operation: 'read',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('Checking version for data::', data)
+    }
     const commandVersion = event.commandRecord.version
     const nextVersion = 1 + (data?.version || 0)
     // consistentRead: true — the predecessor row is written by an independent
@@ -296,14 +380,26 @@ export class CommandEventHandler {
         'next version must be ' + nextVersion + ' but got ' + commandVersion,
     }
 
-    await this.publishAlarmSafely(event, errorDetails)
+    if (this.coreAlarmPrivacy?.enabled === true) {
+      await this.publishAlarmSafely(event, undefined, 'version-mismatch')
+    } else {
+      await this.publishAlarmSafely(event, errorDetails)
+    }
     return errorDetails
   }
 
   protected async setTtlCommand(
     event: DataSyncCommandSfnEvent,
   ): Promise<StepFunctionStateInput> {
-    this.logger.debug('setTtlCommand:: ', event.commandRecord)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'workflow',
+        operation: 'write',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('setTtlCommand:: ', event.commandRecord)
+    }
 
     await this.commandService.updateTtl({
       pk: event.commandRecord.pk,
@@ -318,7 +414,15 @@ export class CommandEventHandler {
   protected async historyCopy(
     event: DataSyncCommandSfnEvent,
   ): Promise<StepFunctionStateInput> {
-    this.logger.debug('historyCopy:: ', event.commandRecord)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'workflow',
+        operation: 'write',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('historyCopy:: ', event.commandRecord)
+    }
     await this.historyService.publish({
       pk: event.commandRecord.pk,
       sk: removeSortKeyVersion(event.commandRecord.sk),
@@ -332,14 +436,30 @@ export class CommandEventHandler {
   protected async transformData(
     event: DataSyncCommandSfnEvent,
   ): Promise<StepFunctionStateInput[]> {
-    this.logger.debug('transformData:: ', event.commandRecord)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'workflow',
+        operation: 'synchronize',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('transformData:: ', event.commandRecord)
+    }
 
     const handlers = this.commandService.dataSyncHandlers
     if (handlers.length === 0) {
-      this.logger.warn(
-        `[${this.options.tableName}] transformData: no DataSyncHandlers registered — ` +
-          `no sync will occur for ${this.options.tableName}`,
-      )
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('warn', {
+          component: 'workflow',
+          operation: 'synchronize',
+          outcome: 'unknown',
+        })
+      } else {
+        this.logger.warn(
+          `[${this.options.tableName}] transformData: no DataSyncHandlers registered — ` +
+            `no sync will occur for ${this.options.tableName}`,
+        )
+      }
     }
     return handlers.map((cls) => ({
       prevStateName: event.stepStateName,
@@ -350,7 +470,15 @@ export class CommandEventHandler {
   protected async syncData(
     event: DataSyncCommandSfnEvent,
   ): Promise<StepFunctionStateInput> {
-    this.logger.debug('syncData:: ', event.commandRecord)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'workflow',
+        operation: 'synchronize',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('syncData:: ', event.commandRecord)
+    }
 
     const handlerName = event.input?.result as string
     if (!handlerName) {
@@ -368,7 +496,15 @@ export class CommandEventHandler {
   protected async checkNextToken(
     event: DataSyncCommandSfnEvent,
   ): Promise<StepFunctionStateInput> {
-    this.logger.debug('checkNextToken:: ', event.commandRecord)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'workflow',
+        operation: 'resume',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('checkNextToken:: ', event.commandRecord)
+    }
 
     let nextCommand: CommandModel | undefined
     try {
@@ -389,28 +525,60 @@ export class CommandEventHandler {
       // successor's self-resume armed for its own token-store pass. The step is
       // reported as finished even though the push resume never ran; the alarm
       // below is what records that, and the successor is the recovery path.
-      this.logger.error(
-        `[${event.commandKey.pk}] Could not read next command after retries, ` +
-          `push resume skipped (successor self-resume remains armed): ` +
-          `${e instanceof Error ? e.message : 'Unknown error'}`,
-        e instanceof Error ? e.stack : undefined,
-      )
-      await this.publishAlarmSafely(event, {
-        next_command_read_failed: true,
-        cause: e instanceof Error ? e.message : String(e),
-      })
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('error', {
+          component: 'workflow',
+          operation: 'resume',
+          outcome: 'failed',
+        })
+      } else {
+        this.logger.error(
+          `[${event.commandKey.pk}] Could not read next command after retries, ` +
+            `push resume skipped (successor self-resume remains armed): ` +
+            `${e instanceof Error ? e.message : 'Unknown error'}`,
+          e instanceof Error ? e.stack : undefined,
+        )
+      }
+      if (this.coreAlarmPrivacy?.enabled === true) {
+        await this.publishAlarmSafely(
+          event,
+          undefined,
+          'next-command-read-failed',
+        )
+      } else {
+        await this.publishAlarmSafely(event, {
+          next_command_read_failed: true,
+          cause: e instanceof Error ? e.message : String(e),
+        })
+      }
       return null
     }
 
     if (!nextCommand) {
-      this.logger.debug('No next command version found. Chain ends.')
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('debug', {
+          component: 'workflow',
+          operation: 'resume',
+          outcome: 'started',
+        })
+      } else {
+        this.logger.debug('No next command version found. Chain ends.')
+      }
       return null
     }
 
     if (nextCommand.taskToken) {
-      this.logger.log(
-        `Found waiting command v${nextCommand.version}. Resuming...`,
-      )
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('log', {
+          component: 'workflow',
+          operation: 'resume',
+          outcome: 'started',
+        })
+      } else {
+        this.logger.log(
+          `Found waiting command v${nextCommand.version}. Resuming...`,
+        )
+      }
 
       try {
         await this.sfnService.resumeExecution(nextCommand.taskToken, {
@@ -418,20 +586,39 @@ export class CommandEventHandler {
           prevVersion: event.commandRecord.version,
         })
       } catch (e) {
-        await this.handleResumeExecutionError(event, e, {
-          benignNames: new Set(['TaskDoesNotExist']),
-          logContext: `[${event.commandKey.pk}] Resume for v${nextCommand.version} (sk: ${nextCommand.sk})`,
-          alarmPayload: {
-            push_resume_failed: true,
-            nextVersion: nextCommand.version,
-            nextSk: nextCommand.sk,
-          },
-        })
+        if (this.coreAlarmPrivacy?.enabled === true) {
+          await this.handleResumeExecutionError(
+            event,
+            e,
+            {
+              benignNames: new Set(['TaskDoesNotExist']),
+            },
+            'push-resume-failed',
+          )
+        } else {
+          await this.handleResumeExecutionError(event, e, {
+            benignNames: new Set(['TaskDoesNotExist']),
+            logContext: `[${event.commandKey.pk}] Resume for v${nextCommand.version} (sk: ${nextCommand.sk})`,
+            alarmPayload: {
+              push_resume_failed: true,
+              nextVersion: nextCommand.version,
+              nextSk: nextCommand.sk,
+            },
+          })
+        }
       }
     } else {
-      this.logger.warn(
-        `Next command v${nextCommand.version} found but no token. Status: ${nextCommand.status}`,
-      )
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('warn', {
+          component: 'workflow',
+          operation: 'resume',
+          outcome: 'unknown',
+        })
+      } else {
+        this.logger.warn(
+          `Next command v${nextCommand.version} found but no token. Status: ${nextCommand.status}`,
+        )
+      }
     }
 
     return null
@@ -442,21 +629,50 @@ export class CommandEventHandler {
     e: unknown,
     options: {
       benignNames: ReadonlySet<string>
-      logContext: string
-      alarmPayload: Record<string, unknown>
+      logContext?: string
+      alarmPayload?: Record<string, unknown>
     },
+    reason?: CoreCommandAlarmReason,
   ): Promise<void> {
     const name = e instanceof Error ? e.name : undefined
+    if (this.coreAlarmPrivacy?.enabled === true) {
+      const benign = name && options.benignNames.has(name)
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit(benign ? 'warn' : 'error', {
+          component: 'workflow',
+          operation: 'resume',
+          outcome: benign ? 'unknown' : 'failed',
+        })
+      }
+      if (!benign) await this.publishAlarmSafely(event, undefined, reason)
+      return
+    }
     if (name && options.benignNames.has(name)) {
-      this.logger.warn(`${options.logContext} already consumed (${name})`)
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('warn', {
+          component: 'workflow',
+          operation: 'resume',
+          outcome: 'unknown',
+        })
+      } else {
+        this.logger.warn(`${options.logContext} already consumed (${name})`)
+      }
       return
     }
 
-    this.logger.error(
-      `${options.logContext} failed unexpectedly (${name ?? 'unknown'}): ` +
-        `${e instanceof Error ? e.message : 'Unknown error'}`,
-      e instanceof Error ? e.stack : undefined,
-    )
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('error', {
+        component: 'workflow',
+        operation: 'resume',
+        outcome: 'failed',
+      })
+    } else {
+      this.logger.error(
+        `${options.logContext} failed unexpectedly (${name ?? 'unknown'}): ` +
+          `${e instanceof Error ? e.message : 'Unknown error'}`,
+        e instanceof Error ? e.stack : undefined,
+      )
+    }
     await this.publishAlarmSafely(event, {
       ...options.alarmPayload,
       errorName: name ?? 'unknown',
@@ -471,23 +687,49 @@ export class CommandEventHandler {
   protected async publishAlarmSafely(
     event: DataSyncCommandSfnEvent,
     errorDetails: any,
+    reason?: CoreCommandAlarmReason,
   ): Promise<void> {
     try {
-      await this.publishAlarm(event, errorDetails)
+      if (this.coreAlarmPrivacy?.enabled === true) {
+        await this.publishAlarm(event, undefined, reason)
+      } else {
+        await this.publishAlarm(event, errorDetails)
+      }
     } catch (alarmError) {
-      this.logger.error(
-        `[${event.commandKey.pk}] publishAlarm failed: ` +
-          `${alarmError instanceof Error ? alarmError.message : 'Unknown error'}`,
-        alarmError instanceof Error ? alarmError.stack : undefined,
-      )
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('error', {
+          component: 'workflow',
+          operation: 'notify',
+          outcome: 'failed',
+        })
+      } else {
+        this.logger.error(
+          `[${event.commandKey.pk}] publishAlarm failed: ` +
+            `${alarmError instanceof Error ? alarmError.message : 'Unknown error'}`,
+          alarmError instanceof Error ? alarmError.stack : undefined,
+        )
+      }
     }
   }
 
   protected async publishAlarm(
     event: DataSyncCommandSfnEvent,
     errorDetails: any,
+    reason?: CoreCommandAlarmReason,
   ): Promise<void> {
-    this.logger.debug('event', event)
+    if (this.coreAlarmPrivacy?.enabled === true) {
+      await this.coreAlarmPrivacy.publish(reason || 'unknown')
+      return
+    }
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'workflow',
+        operation: 'notify',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('event', event)
+    }
     const alarm: INotification = {
       action: 'sfn-alarm',
       id: `${event.commandKey.pk}#${event.commandKey.sk}`,
@@ -502,7 +744,15 @@ export class CommandEventHandler {
         sfnId: event.context.Execution.Id,
       },
     }
-    this.logger.error('alarm:::', alarm)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('error', {
+        component: 'workflow',
+        operation: 'notify',
+        outcome: 'failed',
+      })
+    } else {
+      this.logger.error('alarm:::', alarm)
+    }
     await this.snsService.publish<INotification>(alarm, this.alarmTopicArn)
   }
 }
