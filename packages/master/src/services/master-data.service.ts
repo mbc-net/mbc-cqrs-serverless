@@ -262,6 +262,27 @@ export class MasterDataService implements IMasterDataService {
     validateDefault()
   }
 
+  /** Run the hook and refuse a Promise, which would otherwise not be awaited. */
+  private checkDataWriteKey(
+    item: Readonly<{ settingCode: string; code?: string; tenantCode?: string }>,
+    invokeContext: IInvoke,
+    validateDefault: () => void,
+  ): void {
+    const result: unknown = this.validateDataWriteKey(
+      item,
+      invokeContext,
+      validateDefault,
+    )
+    if (
+      result !== undefined &&
+      typeof (result as PromiseLike<unknown>)?.then === 'function'
+    ) {
+      // Observe the rejection so it cannot crash the process unhandled.
+      Promise.resolve(result).catch(() => undefined)
+      throw new Error('validateDataWriteKey must be synchronous')
+    }
+  }
+
   private async createOrUpsert(
     createDto: CreateMasterDataDto,
     opts: MasterWriteOptions,
@@ -273,7 +294,7 @@ export class MasterDataService implements IMasterDataService {
         systemId?: unknown
       }
     const { settingCode, code, tenantCode } = dto
-    this.validateDataWriteKey(dto, opts.invokeContext, () => {
+    this.checkDataWriteKey(dto, opts.invokeContext, () => {
       assertValidSettingCode(settingCode)
       assertValidDataCode(code)
     })
@@ -477,7 +498,7 @@ export class MasterDataService implements IMasterDataService {
   async createBulk(createDto: MasterDataCreateBulkDto, invokeContext: IInvoke) {
     // Before any item runs: Promise.all would let valid items write next to a rejected one.
     createDto.items.forEach((item) =>
-      this.validateDataWriteKey(item, invokeContext, () =>
+      this.checkDataWriteKey(item, invokeContext, () =>
         assertValidDataItemKey(item),
       ),
     )
@@ -525,7 +546,7 @@ export class MasterDataService implements IMasterDataService {
 
   async upsertBulk(createDto: MasterDataCreateBulkDto, invokeContext: IInvoke) {
     createDto.items.forEach((item) =>
-      this.validateDataWriteKey(item, invokeContext, () =>
+      this.checkDataWriteKey(item, invokeContext, () =>
         assertValidDataItemKey(item),
       ),
     )

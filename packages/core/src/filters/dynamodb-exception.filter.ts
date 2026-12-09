@@ -19,8 +19,10 @@ import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 export class DynamoDBExceptionFilter extends BaseExceptionFilter {
   private readonly logger = new Logger(DynamoDBExceptionFilter.name)
 
+  // Both parameters must stay optional so the filter can still be applied by
+  // class (@UseFilters / APP_FILTER useClass) without a provider for either.
   constructor(
-    httpAdapter?: HttpServer,
+    @Optional() httpAdapter?: HttpServer,
     @Optional() private readonly diagnosticLog?: DiagnosticLogService,
   ) {
     super(httpAdapter)

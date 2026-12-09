@@ -24,12 +24,14 @@ export class MasterDataSyncRdsHandler implements IDataSyncHandler {
     const masterType =
       skSplit[0] === SETTING_SK_PREFIX ? SETTING_SK_PREFIX : DATA_SK_PREFIX
     const masterTypeCode = skSplit[0]
+    const masterCode = skSplit.slice(1).join(KEY_SEPARATOR)
     await this.prismaService.master.upsert({
       where: {
         id: cmd.id,
       },
       update: {
         csk: cmd.sk,
+        masterCode,
         name: cmd.name,
         version: cmd.version,
         seq: cmd.seq,
@@ -49,7 +51,7 @@ export class MasterDataSyncRdsHandler implements IDataSyncHandler {
         sk,
         masterType,
         masterTypeCode,
-        masterCode: skSplit[1],
+        masterCode,
         tenantCode: cmd.tenantCode,
         code: sk,
         name: cmd.name,

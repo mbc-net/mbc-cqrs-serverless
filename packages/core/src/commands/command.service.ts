@@ -61,6 +61,9 @@ class StrictInlineCommandRejected extends BadRequestException {
   }
 }
 
+const DYNAMODB_PARTITION_KEY_BYTES = 2048
+const DYNAMODB_SORT_KEY_BYTES = 1024
+
 const TABLE_NAME = Symbol('command')
 const DATA_SYNC_HANDLER = Symbol(DATA_SYNC_HANDLER_METADATA)
 
@@ -482,19 +485,30 @@ export class CommandService implements OnModuleInit, ICommandService {
       if (this.strictInline) {
         const version = Object.getOwnPropertyDescriptor(input, 'version')?.value
         const sk = Object.getOwnPropertyDescriptor(input, 'sk')?.value
+        const pk = Object.getOwnPropertyDescriptor(input, 'pk')?.value
         if (
           !Number.isSafeInteger(version) ||
           version < 0 ||
           version >= Number.MAX_SAFE_INTEGER ||
           typeof sk !== 'string' ||
-          sk.includes(VER_SEPARATOR)
+          sk === '' ||
+          sk.includes(VER_SEPARATOR) ||
+          typeof pk !== 'string' ||
+          pk === '' ||
+          // DynamoDB key limits, checked on the persisted (versioned) form so
+          // an oversized key is a 400 instead of a transport-level 503.
+          Buffer.byteLength(pk, 'utf8') > DYNAMODB_PARTITION_KEY_BYTES ||
+          Buffer.byteLength(addSortKeyVersion(sk, version + 1), 'utf8') >
+            DYNAMODB_SORT_KEY_BYTES
         ) {
           throw new StrictInlineCommandRejected()
         }
       }
       return await this.publishAsyncInternal(input, options)
     } catch (error) {
-      if (this.strictInline && error instanceof StrictInlineCommandRejected)
+      // Permanent request errors (including datastore size/shape rejections
+      // and an unknown input version) stay 4xx so callers do not retry them.
+      if (this.strictInline && error instanceof BadRequestException)
         throw new StrictInlineCommandRejected()
       if (
         this.strictInline &&

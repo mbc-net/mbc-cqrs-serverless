@@ -7,7 +7,13 @@ import { Logger } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 
 import { DynamoDbService } from './dynamodb.service'
-import { STRICT_INLINE_ATTRIBUTE_BYTES } from './strict-inline-options'
+import {
+  STRICT_INLINE_ATTRIBUTE_BYTES,
+  STRICT_INLINE_ITEM_BYTES,
+} from './strict-inline-options'
+
+/** Step Functions rejects state input or output above 256 KiB. */
+const STEP_FUNCTIONS_PAYLOAD_BYTES = 256 * 1024
 
 describe('strict inline DynamoDB boundary', () => {
   const services: DynamoDbService[] = []
@@ -77,6 +83,131 @@ describe('strict inline DynamoDB boundary', () => {
     ).rejects.toThrow('Strict inline data operation rejected')
     expect(send).toHaveBeenCalledTimes(1)
     expect(s3.putItem).not.toHaveBeenCalled()
+  })
+
+  it('keeps the largest accepted item within the standard Step Functions input', async () => {
+    const service = create()
+    const send = jest
+      .spyOn(service.client, 'send')
+      .mockResolvedValue({} as never)
+    // DynamoDB key limits (2048 / 1024 bytes) filled with characters that
+    // JSON escapes to six bytes, which maximizes the stream record's Keys.
+    const pk = '\u0001'.repeat(2048)
+    const sk = '\u0001'.repeat(1022) + '@1'
+    const overhead = Buffer.byteLength(JSON.stringify({ value: '' }))
+    const value = 'x'.repeat(STRICT_INLINE_ATTRIBUTE_BYTES / 2 - overhead)
+    // Grow a top-level field until the item budget rejects the next chunk.
+    let name = 'x'
+    let accepted: Record<string, unknown> | undefined
+    for (;;) {
+      const attempt = service
+        .putItem('table', { pk, sk, name, attributes: { value } })
+        .then(() => true)
+        .catch(() => false)
+      if (!(await attempt)) break
+      accepted = (send.mock.calls.at(-1)[0] as PutItemCommand).input.Item
+      name += 'x'.repeat(256)
+    }
+    expect(accepted).toBeDefined()
+    // Shape of a DynamoDB stream record as forwarded by the data sync handler.
+    const record = {
+      eventID: 'e'.repeat(32),
+      eventName: 'INSERT',
+      eventVersion: '1.1',
+      eventSource: 'aws:dynamodb',
+      awsRegion: 'ap-northeast-1',
+      dynamodb: {
+        ApproximateCreationDateTime: 1700000000,
+        Keys: { pk: { S: pk }, sk: { S: sk } },
+        NewImage: accepted,
+        SequenceNumber: '1'.repeat(40),
+        SizeBytes: 999999,
+        StreamViewType: 'NEW_IMAGE',
+      },
+      eventSourceARN:
+        'arn:aws:dynamodb:ap-northeast-1:123456789012:table/' +
+        't'.repeat(255) +
+        '/stream/2024-01-01T00:00:00.000',
+    }
+    // The standard CDK task passes the record both as input and as
+    // $$.Execution.Input inside the context object.
+    const taskPayload = {
+      input: record,
+      context: {
+        Execution: {
+          Id: 'x'.repeat(512),
+          Input: record,
+          Name: 'x'.repeat(80),
+          RoleArn: 'x'.repeat(256),
+          StartTime: '2024-01-01T00:00:00.000Z',
+        },
+        State: {
+          EnteredTime: '2024-01-01T00:00:00.000Z',
+          Name: 'x'.repeat(80),
+        },
+        StateMachine: { Id: 'x'.repeat(256), Name: 'x'.repeat(80) },
+        Task: { Token: 'x'.repeat(1024) },
+      },
+    }
+    expect(
+      Buffer.byteLength(JSON.stringify(taskPayload), 'utf8'),
+    ).toBeLessThanOrEqual(STEP_FUNCTIONS_PAYLOAD_BYTES)
+  })
+
+  it('rejects integers beyond MAX_SAFE_INTEGER on write but still reads them', async () => {
+    // The standard data sync projection cannot JSON-serialize bigint values.
+    const service = create()
+    const send = jest
+      .spyOn(service.client, 'send')
+      .mockResolvedValue({} as never)
+    const big = BigInt(Number.MAX_SAFE_INTEGER) + 2n
+    for (const attributes of [{ big }, { values: new Set([big]) }]) {
+      await expect(
+        service.putItem('table', { pk: 'p', sk: 's', attributes }),
+      ).rejects.toThrow('Strict inline data operation rejected')
+    }
+    expect(send).not.toHaveBeenCalled()
+    send.mockResolvedValueOnce({
+      Item: {
+        pk: { S: 'p' },
+        sk: { S: 's' },
+        attributes: { M: { big: { N: big.toString() } } },
+      },
+    } as never)
+    await expect(
+      service.getItem('table', { pk: 'p', sk: 's' }),
+    ).resolves.toBeDefined()
+  })
+
+  it('rejects values the SDK cannot marshall as a non-retryable 400', async () => {
+    const service = create()
+    const send = jest
+      .spyOn(service.client, 'send')
+      .mockResolvedValue({} as never)
+    await expect(
+      service.putItem('table', {
+        pk: 'p',
+        sk: 's',
+        attributes: { members: new Set() },
+      }),
+    ).rejects.toThrow('Strict inline data operation rejected')
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('applies the item budget to writes only, so grown rows stay readable', async () => {
+    // Processing metadata (status, taskToken) may be added after publication.
+    const service = create()
+    jest.spyOn(service.client, 'send').mockResolvedValue({
+      Item: {
+        pk: { S: 'p' },
+        sk: { S: 's' },
+        name: { S: 'x'.repeat(STRICT_INLINE_ITEM_BYTES) },
+        attributes: { M: { value: { S: 'small' } } },
+      },
+    } as never)
+    await expect(
+      service.getItem('table', { pk: 'p', sk: 's' }),
+    ).resolves.toMatchObject({ attributes: { value: 'small' } })
   })
 
   it('rejects invalid or partial profile settings before constructing a client', () => {

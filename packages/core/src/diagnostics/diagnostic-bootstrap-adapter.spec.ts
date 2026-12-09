@@ -90,7 +90,7 @@ describe('SDK diagnostic bootstrap adapter', () => {
     await expect(first({}, {} as any, undefined)).resolves.toBe('first')
     await expect(second({}, {} as any, undefined)).resolves.toBe('second')
   })
-  it('observes bootstrap failure before invocation, fixes rejection and never retries', async () => {
+  it('observes bootstrap failure before invocation and retries on the next invocation', async () => {
     const create = jest
       .spyOn(NestFactory, 'create')
       .mockImplementation(async (_module, options: any) => {
@@ -127,7 +127,8 @@ describe('SDK diagnostic bootstrap adapter', () => {
         expect(failure.cause).toBeUndefined()
         expect(failure.stack).not.toContain('SYNTHETIC_BOOTSTRAP_CANARY')
       }
-      expect(create).toHaveBeenCalledTimes(1)
+      // Initial attempt plus one retry per failed invocation.
+      expect(create).toHaveBeenCalledTimes(3)
       expect(create.mock.calls[0][1]).toMatchObject({ abortOnError: false })
       expect(serverlessExpress).not.toHaveBeenCalled()
       expect(exit).not.toHaveBeenCalled()
@@ -138,6 +139,65 @@ describe('SDK diagnostic bootstrap adapter', () => {
     } finally {
       process.removeListener('unhandledRejection', unhandled)
     }
+  })
+
+  it('recovers on the next invocation after a transient bootstrap failure', async () => {
+    const create = jest
+      .spyOn(NestFactory, 'create')
+      .mockRejectedValueOnce(new Error('SYNTHETIC_TRANSIENT_CANARY'))
+      .mockResolvedValue(app() as any)
+    ;(serverlessExpress as jest.Mock).mockReturnValue(
+      jest.fn().mockResolvedValue('recovered'),
+    )
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const handler = createHandler({
+      rootModule: class {},
+      diagnosticLogPrivacy: 'metadata-only-v1',
+    } as any)
+    await expect(handler({}, {} as any, undefined)).resolves.toBe('recovered')
+    await expect(handler({}, {} as any, undefined)).resolves.toBe('recovered')
+    expect(create).toHaveBeenCalledTimes(2)
+  })
+
+  it('closes a partially initialized app before retrying bootstrap', async () => {
+    const first = app()
+    first.init = jest.fn().mockRejectedValue(new Error('SYNTHETIC_INIT_CANARY'))
+    const close = jest.fn().mockResolvedValue(undefined)
+    Object.assign(first, { close })
+    const create = jest
+      .spyOn(NestFactory, 'create')
+      .mockResolvedValueOnce(first as any)
+      .mockResolvedValue(app() as any)
+    ;(serverlessExpress as jest.Mock).mockReturnValue(
+      jest.fn().mockResolvedValue('recovered'),
+    )
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const handler = createHandler({
+      rootModule: class {},
+      diagnosticLogPrivacy: 'metadata-only-v1',
+    } as any)
+    await expect(handler({}, {} as any, undefined)).resolves.toBe('recovered')
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(create).toHaveBeenCalledTimes(2)
+  })
+
+  it('bounds bootstrap attempts so a persistent failure cannot leak without limit', async () => {
+    // Resources acquired inside a failing NestFactory.create cannot be released,
+    // so retries stop after a fixed number of attempts per environment.
+    const create = jest
+      .spyOn(NestFactory, 'create')
+      .mockRejectedValue(new Error('SYNTHETIC_PERSISTENT_CANARY'))
+    jest.spyOn(console, 'error').mockImplementation(() => {})
+    const handler = createHandler({
+      rootModule: class {},
+      diagnosticLogPrivacy: 'metadata-only-v1',
+    } as any)
+    for (let invocation = 0; invocation < 5; invocation++) {
+      await expect(handler({}, {} as any, undefined)).rejects.toThrow(
+        'Core application bootstrap failed',
+      )
+    }
+    expect(create).toHaveBeenCalledTimes(3)
   })
 
   it('all five adapter methods ignore lazy/unknown arguments', async () => {

@@ -50,6 +50,8 @@ import {
   DYNAMODB_SAFETY_OPTIONS,
   STRICT_INLINE_ATTRIBUTE_BYTES,
   STRICT_INLINE_ITEM_BYTES,
+  STRICT_INLINE_READ_ATTRIBUTE_BYTES,
+  STRICT_INLINE_READ_ITEM_BYTES,
   StrictInlineOptions,
   validateStrictInlineOptions,
 } from './strict-inline-options'
@@ -60,6 +62,25 @@ class StrictInlineDataRejected extends BadRequestException {
   constructor() {
     super('Strict inline data operation rejected')
   }
+}
+
+/**
+ * JSON budget of a strict write. Integers beyond Number.MAX_SAFE_INTEGER are
+ * unmarshalled as bigint, which the standard data sync projection cannot
+ * serialize, so they are rejected as invalid input instead of being admitted.
+ */
+/** JSON budget of a strict read; existing big integers are only measured. */
+function budgetJson(value: unknown): string {
+  return JSON.stringify(value, (_key, entry) =>
+    typeof entry === 'bigint' ? entry.toString() : entry,
+  )
+}
+
+function strictInlineJson(value: unknown): string {
+  return JSON.stringify(value, (_key, entry) => {
+    if (typeof entry === 'bigint') throw new StrictInlineDataRejected()
+    return entry
+  })
 }
 
 /** Keep native payloads and error causes inside the opted-in datastore. */
@@ -385,23 +406,7 @@ export class DynamoDbService {
         })
       } else {
         this.logger.debug(updateExpression)
-      }
-      if (this.diagnosticLog?.enabled === true) {
-        this.diagnosticLog.emit('debug', {
-          component: 'store',
-          operation: 'write',
-          outcome: 'completed',
-        })
-      } else {
         this.logger.debug(expressionAttributeNames)
-      }
-      if (this.diagnosticLog?.enabled === true) {
-        this.diagnosticLog.emit('debug', {
-          component: 'store',
-          operation: 'write',
-          outcome: 'completed',
-        })
-      } else {
         this.logger.debug(expressionAttributeValues)
       }
     }
@@ -525,7 +530,9 @@ export class DynamoDbService {
     if (!item) {
       return item
     }
-    if (this.strictInline) this.assertStrictInlineObject(item)
+    // Rows may legitimately grow after publication (status, taskToken), so
+    // reads use the larger read ceilings instead of the write budget.
+    if (this.strictInline) this.assertStrictInlineObject(item, 'read')
 
     const obj = unmarshall(item)
 
@@ -558,11 +565,17 @@ export class DynamoDbService {
     }
 
     if (this.strictInline) {
-      const native = marshall(data, {
-        convertClassInstanceToMap: true,
-        removeUndefinedValues: true,
-      })
-      this.assertStrictInlineObject(native)
+      let native: Record<string, AttributeValue>
+      try {
+        native = marshall(data, {
+          convertClassInstanceToMap: true,
+          removeUndefinedValues: true,
+        })
+      } catch {
+        // Marshalling failures (e.g. an empty Set) are deterministic input errors.
+        throw new StrictInlineDataRejected()
+      }
+      this.assertStrictInlineObject(native, 'write')
       return native
     }
 
@@ -589,7 +602,16 @@ export class DynamoDbService {
 
   private assertStrictInlineObject(
     native: Record<string, AttributeValue>,
+    mode: 'read' | 'write',
   ): void {
+    const attributeBytes =
+      mode === 'write'
+        ? STRICT_INLINE_ATTRIBUTE_BYTES
+        : STRICT_INLINE_READ_ATTRIBUTE_BYTES
+    const itemBytes =
+      mode === 'write'
+        ? STRICT_INLINE_ITEM_BYTES
+        : STRICT_INLINE_READ_ITEM_BYTES
     this.assertStrictInlineMapKeys(native)
     // Check the persisted representation, never a caller's JSON projection.
     const data = Object.fromEntries(
@@ -603,24 +625,33 @@ export class DynamoDbService {
       if (attributes === undefined) continue
       if (
         isS3AttributeKey(attributes) ||
-        Buffer.byteLength(JSON.stringify(attributes), 'utf8') >
-          STRICT_INLINE_ATTRIBUTE_BYTES
+        Buffer.byteLength(budgetJson(attributes), 'utf8') > attributeBytes
       ) {
         throw new StrictInlineDataRejected()
       }
     }
+    // Writes reject bigint anywhere in the item, not only inside attributes.
+    if (mode === 'write') strictInlineJson(data)
+    const wire = Object.fromEntries(
+      Object.entries(native).map(([key, value]) => [
+        key,
+        this.strictInlineBudgetValue(value, true),
+      ]),
+    )
+    // The stream record repeats the key attributes in dynamodb.Keys, so a
+    // write budgets them twice; escaped key characters count as serialized.
+    const keys =
+      mode === 'write'
+        ? Object.fromEntries(
+            ['pk', 'sk']
+              .filter((key) => wire[key] !== undefined)
+              .map((key) => [key, wire[key]]),
+          )
+        : {}
     if (
-      Buffer.byteLength(
-        JSON.stringify(
-          Object.fromEntries(
-            Object.entries(native).map(([key, value]) => [
-              key,
-              this.strictInlineBudgetValue(value, true),
-            ]),
-          ),
-        ),
-        'utf8',
-      ) > STRICT_INLINE_ITEM_BYTES
+      Buffer.byteLength(budgetJson(wire), 'utf8') +
+        Buffer.byteLength(budgetJson(keys), 'utf8') >
+      itemBytes
     ) {
       throw new StrictInlineDataRejected()
     }

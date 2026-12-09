@@ -83,7 +83,9 @@ describe('Core diagnostic ingress privacy', () => {
       filter.catch(new EventSourceException(new Error('SYNTHETIC_CANARY')), {}),
     ).toThrow('Event processing failed')
     expect(error).not.toHaveBeenCalled()
-    expect(diag.emit).toHaveBeenCalled()
+    // EventController already emitted the failure before throwing; emitting
+    // again here would double-count every dispatch failure.
+    expect(diag.emit).not.toHaveBeenCalled()
   })
 
   it.each([true, false])(
@@ -269,7 +271,7 @@ describe('Core diagnostic ingress privacy', () => {
       expect(() =>
         module.get(EventSourceExceptionFilter).catch(exception, {} as any),
       ).toThrow('Event processing failed')
-      expect(emitted).toHaveBeenCalledTimes(3)
+      expect(emitted).toHaveBeenCalledTimes(2)
       expect(legacyGlobal.error).not.toHaveBeenCalled()
       expect(legacyGlobal.debug).not.toHaveBeenCalled()
       expect(

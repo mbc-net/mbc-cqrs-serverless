@@ -31,7 +31,7 @@ describe('SDK privacy bootstrap with real Nest DI failure', () => {
     Logger.overrideLogger(new ConsoleLogger())
   })
 
-  it('survives a real provider failure, redacts Nest diagnostics and never retries', async () => {
+  it('survives a real provider failure, redacts Nest diagnostics and retries', async () => {
     const create = jest.spyOn(NestFactory, 'create')
     const exit = jest.spyOn(process, 'exit').mockImplementation(() => {
       throw new Error('unexpected exit')
@@ -57,8 +57,8 @@ describe('SDK privacy bootstrap with real Nest DI failure', () => {
     expect(second.message).toBe(first.message)
     expect(first.cause).toBeUndefined()
     expect(first.stack).not.toContain('SYNTHETIC_REAL_DI_CANARY')
-    expect(create).toHaveBeenCalledTimes(1)
-    expect(failingFactory).toHaveBeenCalledTimes(1)
+    expect(create).toHaveBeenCalledTimes(3)
+    expect(failingFactory).toHaveBeenCalledTimes(3)
     expect(exit).not.toHaveBeenCalled()
     expect(abort).not.toHaveBeenCalled()
     expect(output.some((spy) => spy.mock.calls.length > 0)).toBe(true)

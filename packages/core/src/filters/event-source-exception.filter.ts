@@ -14,12 +14,7 @@ export class EventSourceExceptionFilter extends ExternalExceptionFilter<EventSou
 
   catch(exception: EventSourceException, host: ArgumentsHost) {
     if (this.diagnosticLog?.enabled === true) {
-      this.diagnosticLog.emit('error', {
-        component: 'event',
-        operation: 'dispatch',
-        outcome: 'failed',
-        errorCategory: 'unexpected',
-      })
+      // The throwing EventController already emitted the dispatch failure.
       throw new EventSourceException(new Error('Event processing failed'))
     }
     return super.catch(exception, host)

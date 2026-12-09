@@ -1,4 +1,10 @@
-import { Global, Module, Logger } from '@nestjs/common'
+import {
+  BadRequestException,
+  Global,
+  Logger,
+  Module,
+  ServiceUnavailableException,
+} from '@nestjs/common'
 
 import { ConfigService } from '@nestjs/config'
 import { Test } from '@nestjs/testing'
@@ -213,6 +219,53 @@ describe('strict inline command contract', () => {
     )
     expect(getter).not.toHaveBeenCalled()
     expect(dynamo.putItemWithConditions).not.toHaveBeenCalled()
+  })
+  it.each([
+    ['sort key that overflows once versioned', { sk: 'a'.repeat(1023) }],
+    ['multi-byte sort key over the limit', { sk: '名'.repeat(342) }],
+    ['partition key over the limit', { pk: 'p'.repeat(2049) }],
+    ['empty partition key', { pk: '' }],
+    ['empty sort key', { sk: '' }],
+  ])('rejects a %s as a 400 before I/O', async (_name, override) => {
+    const { service, dynamo } = fixture()
+    const error = await service
+      .publishAsync({ ...input, ...override } as any, {} as any)
+      .catch((e) => e)
+    expect(error).toBeInstanceOf(BadRequestException)
+    expect(dynamo.getItem).not.toHaveBeenCalled()
+    expect(dynamo.putItemWithConditions).not.toHaveBeenCalled()
+  })
+  it('keeps an unknown input version a non-retryable 400', async () => {
+    const { service, dynamo } = fixture()
+    const error = await service
+      .publishAsync({ ...input, version: 5 } as any, {} as any)
+      .catch((e) => e)
+    expect(error).toBeInstanceOf(BadRequestException)
+    expect(error.getStatus()).toBe(400)
+    expect(dynamo.putItemWithConditions).not.toHaveBeenCalled()
+  })
+  it('keeps datastore request rejections a non-retryable 400', async () => {
+    jest
+      .spyOn(context, 'getUserContext')
+      .mockReturnValue({ userId: 'synthetic-user' } as any)
+    const { service, dynamo } = fixture()
+    dynamo.putItemWithConditions.mockRejectedValue(
+      new BadRequestException('synthetic-error-marker'),
+    )
+    const error = await service.publishAsync(input, {} as any).catch((e) => e)
+    expect(error).toBeInstanceOf(BadRequestException)
+    expect(String(error.message).includes('synthetic-error-marker')).toBe(false)
+  })
+  it('maps unexpected transport failures to a fixed 503', async () => {
+    jest
+      .spyOn(context, 'getUserContext')
+      .mockReturnValue({ userId: 'synthetic-user' } as any)
+    const { service, dynamo } = fixture()
+    dynamo.putItemWithConditions.mockRejectedValue(
+      new Error('synthetic-error-marker'),
+    )
+    const error = await service.publishAsync(input, {} as any).catch((e) => e)
+    expect(error).toBeInstanceOf(ServiceUnavailableException)
   })
   it('does not pass payload or non-fatal RYW errors to the logger', async () => {
     jest

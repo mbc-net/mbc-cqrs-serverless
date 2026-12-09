@@ -251,4 +251,36 @@ describe('MasterDataService server-owned key validation hook', () => {
     expect(command.code).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/)
     expect(command.sk).toBe('OTHER#' + command.code)
   })
+
+  it.each(methods)(
+    'rejects an asynchronous override on %s before any write',
+    async (method) => {
+      class AsyncPolicy extends MasterDataService {
+        protected validateDataWriteKey(): void {
+          // Violates the synchronous contract; the rejection must not be lost.
+          return Promise.reject(
+            new BadRequestException('denied'),
+          ) as unknown as void
+        }
+      }
+      const f = fixture(false)
+      const service = new AsyncPolicy(
+        f.prisma,
+        f.commands as unknown as CommandService,
+        f.data as unknown as DataService,
+      )
+      const unhandled = jest.fn()
+      process.on('unhandledRejection', unhandled)
+      try {
+        await expect(run(service, method)).rejects.toThrow(
+          'validateDataWriteKey must be synchronous',
+        )
+        await new Promise((resolve) => setImmediate(resolve))
+        expect(f.commands.publishAsync).not.toHaveBeenCalled()
+        expect(unhandled).not.toHaveBeenCalled()
+      } finally {
+        process.removeListener('unhandledRejection', unhandled)
+      }
+    },
+  )
 })
