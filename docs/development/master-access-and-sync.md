@@ -309,6 +309,12 @@ update: { /* ... */ masterCode },
 create: { /* ... */ masterCode },
 ```
 
+Register your `MasterDataService` subclass as the `masterDataService` option of
+`MasterModule.register` or `MasterModule.registerAsync`. The built-in routes and
+copy task then use its `validateDataWriteKey` override. The copy task checks the
+destination tenant when creating a row, and bulk writes validate generated codes
+and resolved tenants before publishing Master data commands.
+
 Rows projected by the old handler are repaired when their command is processed
 again (the `update` branch now rewrites `masterCode`). Rows that are not
 republished keep the truncated value until they are re-synced.

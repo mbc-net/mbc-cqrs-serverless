@@ -1,8 +1,10 @@
 import { DataService, CommandService, IInvoke } from '@mbc-cqrs-serverless/core'
 import { BadRequestException } from '@nestjs/common'
 
+import { MasterBulkController } from '../controllers/master-bulk.controller'
 import { MasterDataEntity } from '../entities'
 import { MasterDataService } from './master-data.service'
+import { MasterSettingService } from './master-setting.service'
 
 type WriteKey = Readonly<{
   settingCode: string
@@ -282,5 +284,62 @@ describe('MasterDataService server-owned key validation hook', () => {
         process.removeListener('unhandledRejection', unhandled)
       }
     },
+  )
+})
+
+it.each(['createBulk', 'upsertBulk'] as const)(
+  '%s rejects an invalid generated key before publishing any rows',
+  async (method) => {
+    const f = fixture()
+    jest
+      .spyOn(f.service as any, 'validateDataWriteKey')
+      .mockImplementation((value: unknown) => {
+        const item = value as WriteKey
+        if (item.settingCode === 'GENERATED' && item.code !== undefined) {
+          throw new BadRequestException(
+            'Generated code is outside the allowed namespace',
+          )
+        }
+      })
+    await expect(
+      f.service[method](
+        {
+          items: [
+            dto({ seq: undefined }),
+            dto({ settingCode: 'GENERATED', code: undefined }),
+          ],
+        },
+        invoke,
+      ),
+    ).rejects.toThrow('Generated code is outside the allowed namespace')
+    expect(f.commands.publishAsync).not.toHaveBeenCalled()
+    expect(f.data.getItem).not.toHaveBeenCalled()
+    expect(f.prisma.master.aggregate).not.toHaveBeenCalled()
+  },
+)
+
+it('uses the configured key policy before writing either part of a mixed batch', async () => {
+  const f = fixture()
+  const settings = { upsertBulk: jest.fn().mockResolvedValue([]) }
+  const controller = new MasterBulkController(
+    settings as unknown as MasterSettingService,
+    f.service,
+  )
+  const setting = { code: 'SCOPED', name: 'Setting', attributes: {} }
+  await expect(
+    controller.upsertBulk(
+      { items: [setting, dto({ code: 'rejected#item' })] },
+      invoke,
+    ),
+  ).rejects.toThrow(BadRequestException)
+  expect(settings.upsertBulk).not.toHaveBeenCalled()
+  expect(f.commands.publishAsync).not.toHaveBeenCalled()
+
+  await controller.upsertBulk({ items: [setting, dto()] }, invoke)
+  expect(settings.upsertBulk).toHaveBeenCalledTimes(1)
+  expect(f.commands.publishAsync).toHaveBeenCalledTimes(1)
+  expect(f.commands.publishAsync).toHaveBeenCalledWith(
+    expect.objectContaining({ sk: 'SCOPED#group#item' }),
+    { invokeContext: invoke },
   )
 })

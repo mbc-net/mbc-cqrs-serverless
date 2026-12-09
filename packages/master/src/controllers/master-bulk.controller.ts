@@ -18,7 +18,7 @@ import { MasterDataCreateBulkDto } from '../dto/master-copy/master-data-create-b
 import { CommonSettingDto } from '../dto/master-setting/common-setting-create.dto'
 import { CommonSettingBulkDto } from '../dto/master-setting/common-setting-create-bulk.dto'
 import { MasterControllerGuard } from '../guards'
-import { assertValidDataItemKey, assertValidSettingCode } from '../helpers'
+import { assertValidSettingCode } from '../helpers'
 import { MasterDataService } from '../services/master-data.service'
 import { MasterSettingService } from '../services/master-setting.service'
 
@@ -82,9 +82,11 @@ export class MasterBulkController {
     const dataBulkDto = new MasterDataCreateBulkDto()
     dataBulkDto.items = dataItems.map((d) => d.item)
 
-    // Every key is checked before the first write: settings are written before data is checked.
+    // Check both sets of keys before writing any settings.
     settingItems.forEach((s) => assertValidSettingCode(s.item.code))
-    dataItems.forEach((d) => assertValidDataItemKey(d.item))
+    const upsertData = dataItems.length
+      ? this.masterDataService.prepareBulkUpsert(dataBulkDto, invokeContext)
+      : undefined
 
     // Settings first, so data rows can find a setting created in the same request.
     const settingResults = settingItems.length
@@ -93,9 +95,7 @@ export class MasterBulkController {
           invokeContext,
         )
       : []
-    const dataResults = dataItems.length
-      ? await this.masterDataService.upsertBulk(dataBulkDto, invokeContext)
-      : []
+    const dataResults = upsertData ? await upsertData() : []
 
     // Restore original input order
     const results = new Array(bulkDto.items.length)

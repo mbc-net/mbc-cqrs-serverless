@@ -43,7 +43,6 @@ import { SettingTypeEnum } from '../enums'
 import {
   assertUnversionedSk,
   assertValidDataCode,
-  assertValidDataItemKey,
   assertValidSettingCode,
   generateMasterDataSk,
   generateMasterPk,
@@ -240,11 +239,15 @@ export class MasterDataService implements IMasterDataService {
   }
 
   async create(createDto: CreateMasterDataDto, opts: MasterWriteOptions) {
-    return this.createOrUpsert(createDto, opts, { throwIfExists: true })
+    const dto = { ...createDto }
+    this.assertDataWriteKey(dto, opts.invokeContext)
+    return this.createOrUpsert(dto, opts, { throwIfExists: true })
   }
 
   async upsert(createDto: CreateMasterDataDto, opts: MasterWriteOptions) {
-    return this.createOrUpsert(createDto, opts, { throwIfExists: false })
+    const dto = { ...createDto }
+    this.assertDataWriteKey(dto, opts.invokeContext)
+    return this.createOrUpsert(dto, opts, { throwIfExists: false })
   }
 
   /** Synchronous server-owned namespace policy; the default key guards stay intact. */
@@ -262,21 +265,23 @@ export class MasterDataService implements IMasterDataService {
     validateDefault()
   }
 
-  /** Run the hook and refuse a Promise, which would otherwise not be awaited. */
-  private checkDataWriteKey(
-    item: Readonly<{ settingCode: string; code?: string; tenantCode?: string }>,
+  private assertDataWriteKey(
+    {
+      settingCode,
+      code,
+      tenantCode,
+    }: Pick<CreateMasterDataDto, 'settingCode' | 'code' | 'tenantCode'>,
     invokeContext: IInvoke,
-    validateDefault: () => void,
   ): void {
     const result: unknown = this.validateDataWriteKey(
-      item,
+      { settingCode, code, tenantCode },
       invokeContext,
-      validateDefault,
+      () => {
+        assertValidSettingCode(settingCode)
+        assertValidDataCode(code)
+      },
     )
-    if (
-      result !== undefined &&
-      typeof (result as PromiseLike<unknown>)?.then === 'function'
-    ) {
+    if (typeof (result as PromiseLike<unknown>)?.then === 'function') {
       // Observe the rejection so it cannot crash the process unhandled.
       Promise.resolve(result).catch(() => undefined)
       throw new Error('validateDataWriteKey must be synchronous')
@@ -294,10 +299,6 @@ export class MasterDataService implements IMasterDataService {
         systemId?: unknown
       }
     const { settingCode, code, tenantCode } = dto
-    this.checkDataWriteKey(dto, opts.invokeContext, () => {
-      assertValidSettingCode(settingCode)
-      assertValidDataCode(code)
-    })
     const pk = generateMasterPk(tenantCode)
     const sk = generateMasterDataSk(settingCode, code)
     const id = generateId(pk, sk)
@@ -490,88 +491,115 @@ export class MasterDataService implements IMasterDataService {
     return new MasterRdsEntity(toPublicRow(data))
   }
 
+  private prepareSettingKey(item: MasterDataCreateDto, invokeContext: IInvoke) {
+    const { settingCode, name, attributes, seq, code, tenantCode } = item
+    const prepared = {
+      settingCode,
+      name,
+      attributes,
+      seq,
+      code: code ?? ulid(),
+      tenantCode: tenantCode ?? getUserContext(invokeContext).tenantCode,
+    }
+    this.assertDataWriteKey(prepared, invokeContext)
+    return prepared
+  }
+
   async createSetting(createDto: MasterDataCreateDto, invokeContext: IInvoke) {
-    const prepared = await this.prepareSettingDto(createDto, invokeContext)
-    return this.create(prepared, { invokeContext })
+    return this.writeSetting(
+      this.prepareSettingKey(createDto, invokeContext),
+      invokeContext,
+      true,
+    )
   }
 
   async createBulk(createDto: MasterDataCreateBulkDto, invokeContext: IInvoke) {
-    // Before any item runs: Promise.all would let valid items write next to a rejected one.
-    createDto.items.forEach((item) =>
-      this.checkDataWriteKey(item, invokeContext, () =>
-        assertValidDataItemKey(item),
-      ),
+    const items = createDto.items.map((item) =>
+      this.prepareSettingKey(item, invokeContext),
     )
     return Promise.all(
-      createDto.items.map((item) => this.createSetting(item, invokeContext)),
+      items.map((item) => this.writeSetting(item, invokeContext, true)),
     )
   }
 
   async upsertSetting(createDto: MasterDataCreateDto, invokeContext: IInvoke) {
-    const prepared = await this.prepareSettingDto(createDto, invokeContext)
-    return this.upsert(prepared, { invokeContext })
+    return this.writeSetting(
+      this.prepareSettingKey(createDto, invokeContext),
+      invokeContext,
+      false,
+    )
   }
 
-  private async prepareSettingDto(
-    createDto: MasterDataCreateDto,
+  private async writeSetting(
+    item: MasterDataCreateDto & { code: string; tenantCode: string },
     invokeContext: IInvoke,
-  ): Promise<CreateMasterDataDto> {
-    const userContext = getUserContext(invokeContext)
-    let seq = createDto?.seq
-    const attributes = { ...(createDto.attributes ?? {}) }
+    throwIfExists: boolean,
+  ): Promise<MasterDataEntity> {
+    let seq = item.seq
+    const attributes = { ...(item.attributes ?? {}) }
     if (seq == null) {
       const maxSeq = await this.prismaService.master.aggregate({
-        _max: {
-          seq: true,
-        },
+        _max: { seq: true },
         where: {
-          tenantCode: createDto.tenantCode ?? userContext.tenantCode,
+          tenantCode: item.tenantCode,
           masterType: DATA_SK_PREFIX,
-          masterTypeCode: createDto.settingCode,
+          masterTypeCode: item.settingCode,
         },
       })
       seq = (maxSeq._max.seq ?? 0) + 1
       attributes['seq'] = seq
     }
 
-    return {
-      code: createDto.code ?? ulid(),
-      tenantCode: createDto.tenantCode ?? userContext.tenantCode,
-      name: createDto.name,
-      settingCode: createDto.settingCode,
-      attributes,
-      seq,
-    }
+    return this.createOrUpsert(
+      {
+        code: item.code,
+        tenantCode: item.tenantCode,
+        name: item.name,
+        settingCode: item.settingCode,
+        attributes,
+        seq,
+      },
+      { invokeContext },
+      { throwIfExists },
+    )
   }
 
   async upsertBulk(createDto: MasterDataCreateBulkDto, invokeContext: IInvoke) {
-    createDto.items.forEach((item) =>
-      this.checkDataWriteKey(item, invokeContext, () =>
-        assertValidDataItemKey(item),
-      ),
+    return this.prepareBulkUpsert(createDto, invokeContext)()
+  }
+
+  /** Validate data keys before a mixed batch writes the settings they reference. */
+  prepareBulkUpsert(
+    createDto: MasterDataCreateBulkDto,
+    invokeContext: IInvoke,
+  ) {
+    const items = createDto.items.map((item) =>
+      this.prepareSettingKey(item, invokeContext),
     )
-    if (this.access?.isEnabled()) {
-      // Check every item first so a forbidden one leaves nothing half-written.
-      const { tenantCode } = getUserContext(invokeContext)
-      for (const item of createDto.items) {
-        const tenant = item.tenantCode ?? tenantCode
-        const existing = item.code
-          ? await this.dataService.getItem({
-              pk: generateMasterPk(tenant),
-              sk: generateMasterDataSk(item.settingCode, item.code),
-            })
-          : null
-        await this.access.prepareDataOwner(
-          { tenantCode: tenant, settingCode: item.settingCode, existing },
-          { invokeContext },
-        )
+    return async () => {
+      if (this.access?.isEnabled()) {
+        // Check every item first so a forbidden one leaves nothing half-written.
+        for (const item of items) {
+          const existing = await this.dataService.getItem({
+            pk: generateMasterPk(item.tenantCode),
+            sk: generateMasterDataSk(item.settingCode, item.code),
+          })
+          await this.access.prepareDataOwner(
+            {
+              tenantCode: item.tenantCode,
+              settingCode: item.settingCode,
+              existing,
+            },
+            { invokeContext },
+          )
+        }
       }
+      const results = []
+      for (const item of items) {
+        results.push(await this.writeSetting(item, invokeContext, false))
+      }
+      return results
     }
-    const results = []
-    for (const item of createDto.items) {
-      results.push(await this.upsertSetting(item, invokeContext))
-    }
-    return results
   }
 
   async updateSetting(
