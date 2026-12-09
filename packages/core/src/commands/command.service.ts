@@ -503,6 +503,9 @@ export class CommandService implements OnModuleInit, ICommandService {
         ) {
           throw new StrictInlineCommandRejected()
         }
+        // Retain the validated key across the version and TTL reads.
+        const validatedInput = { ...input, pk, sk, version }
+        return await this.publishAsyncInternal(validatedInput, options)
       }
       return await this.publishAsyncInternal(input, options)
     } catch (error) {

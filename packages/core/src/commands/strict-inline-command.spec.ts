@@ -178,6 +178,44 @@ describe('strict inline command contract', () => {
       service.getLatestItem({ pk: input.pk, sk: input.sk }),
     ).rejects.toThrow()
   })
+  it('publishes to the key whose version was read even if the caller reuses the input', async () => {
+    const { service, dynamo } = fixture()
+    jest
+      .spyOn(context, 'getUserContext')
+      .mockReturnValue({ userId: 'synthetic-user' } as any)
+    const reusedInput = { ...input, version: 1 }
+    dynamo.getItem.mockResolvedValue({
+      ...input,
+      sk: input.sk + '@1',
+      version: 1,
+      name: 'previous name',
+    })
+
+    const publication = service.publishAsync(reusedInput, {} as any)
+    Object.assign(reusedInput, {
+      pk: 'TENANT#other',
+      sk: 'ASSET#two',
+      version: 7,
+    })
+
+    await publication
+    expect(dynamo.getItem).toHaveBeenCalledWith(
+      'test-ledger-command',
+      { pk: input.pk, sk: input.sk + '@1' },
+      { consistentRead: true },
+    )
+    expect(dynamo.putItemWithConditions).toHaveBeenCalledWith(
+      'test-ledger-command',
+      expect.objectContaining({
+        pk: input.pk,
+        sk: input.sk + '@2',
+        version: 2,
+      }),
+      expect.any(String),
+      [],
+    )
+  })
+
   it('forces explicit command reads to be strongly consistent', async () => {
     const { service, dynamo } = fixture()
     await service.getItem(
