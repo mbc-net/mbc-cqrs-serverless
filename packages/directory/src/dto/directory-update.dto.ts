@@ -14,8 +14,10 @@ export class DirectoryUpdateAttributes extends PartialType(
 ) {}
 
 export class DirectoryUpdateDto {
+  /** @deprecated Ignored by the server; the caller's email is read from the JWT. */
   @IsString()
-  email: string
+  @IsOptional()
+  email?: string
 
   @IsString()
   @IsOptional()
@@ -43,8 +45,10 @@ export class DirectoryUpdatePermissionAttributes extends PartialType(
 ) {}
 
 export class DirectoryUpdatePermissionDto {
+  /** @deprecated Ignored by the server; the caller's email is read from the JWT. */
   @IsString()
-  email: string
+  @IsOptional()
+  email?: string
 
   @Type(() => DirectoryUpdatePermissionAttributes)
   @ValidateNested()
