@@ -1487,6 +1487,35 @@ describe('DirectoryService', () => {
       ).rejects.toThrow(ForbiddenException)
       expect(prismaService.directory.groupBy).not.toHaveBeenCalled()
     })
+
+    it('rejects a call without an invoke context', async () => {
+      await expect(
+        service.getTenantFileSizeSummary(undefined as any),
+      ).rejects.toThrow(ForbiddenException)
+      expect(mockGetUserContext).not.toHaveBeenCalled()
+      expect(prismaService.directory.groupBy).not.toHaveBeenCalled()
+    })
+
+    it('ignores a malformed custom:roles claim when no tenant is resolved', async () => {
+      mockGetUserContext.mockReturnValue({
+        userId: 'user-123',
+        tenantCode: undefined,
+        tenantRoles: [],
+      } as any)
+
+      await expect(
+        service.getTenantFileSizeSummary({
+          invokeContext: {
+            event: {
+              requestContext: {
+                authorizer: { jwt: { claims: { 'custom:roles': 'not-json' } } },
+              },
+            },
+          } as any,
+        }),
+      ).rejects.toThrow(ForbiddenException)
+      expect(prismaService.directory.groupBy).not.toHaveBeenCalled()
+    })
   })
 
   // ============================================

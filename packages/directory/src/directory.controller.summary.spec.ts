@@ -76,6 +76,29 @@ describe('DirectoryController GET /summary tenant scoping', () => {
     expect(groupBy.mock.calls[0][0].where).toBeUndefined()
   })
 
+  it('returns every tenant for a tenant-wide system_admin with no home tenant', async () => {
+    await controller.getTenantFileSizeSummary(
+      ctx({
+        'custom:roles': JSON.stringify([{ role: 'system_admin' }]),
+      }),
+    )
+    expect(groupBy).toHaveBeenCalledTimes(1)
+    expect(groupBy.mock.calls[0][0].where).toBeUndefined()
+  })
+
+  it('rejects a tenant-scoped system_admin when no tenant is resolved', async () => {
+    await expect(
+      controller.getTenantFileSizeSummary(
+        ctx({
+          'custom:roles': JSON.stringify([
+            { tenant: 'tenanta', role: 'system_admin' },
+          ]),
+        }),
+      ),
+    ).rejects.toThrow(ForbiddenException)
+    expect(groupBy).not.toHaveBeenCalled()
+  })
+
   it('does not widen the scope through the x-tenant-code header', async () => {
     await controller.getTenantFileSizeSummary(
       ctx(

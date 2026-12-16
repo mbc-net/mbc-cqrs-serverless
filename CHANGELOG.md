@@ -8,8 +8,9 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 ### Upgrade Notes
 
 - **directory (behaviour change):** `GET /api/directory/summary` now returns every tenant only to
-  `system_admin` callers. Every other caller receives only their own tenant's entry, and a caller
-  without a resolved tenant gets 403. `DirectoryService.getTenantFileSizeSummary()` now takes
+  `system_admin` callers, including a tenant-wide `system_admin` (a `custom:roles` entry without
+  a tenant) whose JWT has no `custom:tenant`. Every other caller receives only their own tenant's
+  entry, and a caller without a resolved tenant gets 403. `DirectoryService.getTenantFileSizeSummary()` now takes
   `{ invokeContext }` like the other service methods; a call without a user context is rejected.
 
 ### Security
