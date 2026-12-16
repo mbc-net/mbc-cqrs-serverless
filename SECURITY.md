@@ -1,5 +1,9 @@
 # Security Policy
 
+## Directory module tenant isolation — v1.8.4 (2026-12-16)
+
+`@mbc-cqrs-serverless/directory` 1.8.3 and earlier trusted the `email` and `tenant` sent by the client and presigned S3 URLs for any key ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)). Any application that mounts the directory controller lets an authenticated user read another tenant's file records and download or upload files in another tenant's S3 prefix. Upgrade to 1.8.4 and update clients: `POST /api/directory/file/view` now takes the directory item `id` instead of an S3 `key`, and the `email` and `tenant` request fields are ignored. Review your S3 access logs for presigned requests to keys outside the caller's tenant prefix. Projects scaffolded before v1.8.1 must also apply the Cognito app-client fix below, because the caller's email now comes from the JWT.
+
 ## Cognito app-client security update — v1.8.1 (2026-11-25)
 
 Projects scaffolded before v1.8.1 allowed signed-in users to write authorization-related Cognito attributes with their own access token. Restrict every affected app client to writing only `name` and deploy the infrastructure change. Updating packages alone does not remediate deployed clients. Keep edits to other attributes behind an authorized server-side endpoint using `AdminUpdateUserAttributes`; ECS task roles also need the pool-scoped Cognito admin permissions.
