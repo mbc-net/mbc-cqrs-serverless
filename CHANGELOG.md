@@ -3,6 +3,23 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.8.5](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.5) (2026-12-16)
+
+### Upgrade Notes
+
+- **directory (behaviour change):** `GET /api/directory/summary` now returns every tenant only to
+  `system_admin` callers, including a tenant-wide `system_admin` (a `custom:roles` entry without
+  a tenant) whose JWT has no `custom:tenant`. Every other caller receives only their own tenant's
+  entry, and a caller without a resolved tenant gets 403. `DirectoryService.getTenantFileSizeSummary()` now takes
+  `{ invokeContext }` like the other service methods; a call without a user context is rejected.
+
+### Security
+
+- **directory:** `GET /api/directory/summary` returned every tenant's code, file count and total
+  file size to any authenticated user
+  ([GHSA-gh25-vx8x-29r8](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-gh25-vx8x-29r8)).
+  The summary is now scoped to the caller's tenant unless the caller is a `system_admin`.
+
 ## [1.8.4](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.4) (2026-12-16)
 
 ### Upgrade Notes
@@ -37,6 +54,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
   from the JWT, reject items from other tenants, and presign only keys the caller is allowed to
   read or write under their own tenant.
   ([#537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537))
+  Reported by [@kta1kri](https://github.com/kta1kri); fixed by [@tudang-z](https://github.com/tudang-z).
 
 ## [1.8.3](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.3) (2026-12-06)
 

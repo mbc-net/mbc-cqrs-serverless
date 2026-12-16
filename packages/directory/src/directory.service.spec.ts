@@ -1410,32 +1410,111 @@ describe('DirectoryService', () => {
   })
 
   describe('getTenantFileSizeSummary', () => {
-    it('should return file size summary by tenant', async () => {
-      const mockSummary = [
-        {
-          tenantCode: 'TENANT_A',
-          _sum: { fileSize: 1024000 },
-          _count: { _all: 10 },
-        },
-        {
-          tenantCode: 'TENANT_B',
-          _sum: { fileSize: 512000 },
-          _count: { _all: 5 },
-        },
-      ]
+    const mockSummary = [
+      {
+        tenantCode: 'TENANT_A',
+        _sum: { fileSize: 1024000 },
+        _count: { _all: 10 },
+      },
+      {
+        tenantCode: 'TENANT_B',
+        _sum: { fileSize: 512000 },
+        _count: { _all: 5 },
+      },
+    ]
 
+    it('returns every tenant for a system_admin caller', async () => {
+      mockGetUserContext.mockReturnValue({
+        ...mockUserContext,
+        tenantRoles: ['system_admin'],
+      } as any)
       prismaService.directory.groupBy.mockResolvedValue(mockSummary)
 
-      const result = await service.getTenantFileSizeSummary()
+      const result = await service.getTenantFileSizeSummary({
+        invokeContext: mockInvokeContext,
+      })
 
       expect(result).toHaveLength(2)
-      expect(prismaService.directory.groupBy).toHaveBeenCalledWith(
+      const args = prismaService.directory.groupBy.mock.calls[0][0]
+      expect(args).toEqual(
         expect.objectContaining({
           by: ['tenantCode'],
           _sum: { fileSize: true },
           _count: { _all: true },
         }),
       )
+      expect(args.where).toBeUndefined()
+    })
+
+    it('limits a non-admin caller to their own tenant', async () => {
+      mockGetUserContext.mockReturnValue({
+        ...mockUserContext,
+        tenantRoles: ['user'],
+      } as any)
+      prismaService.directory.groupBy.mockResolvedValue([mockSummary[0]])
+
+      await service.getTenantFileSizeSummary({
+        invokeContext: mockInvokeContext,
+      })
+
+      expect(prismaService.directory.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tenantCode: 'TEST_TENANT' } }),
+      )
+    })
+
+    it('treats a caller without tenantRoles as non-admin', async () => {
+      mockGetUserContext.mockReturnValue(mockUserContext as any)
+      prismaService.directory.groupBy.mockResolvedValue([])
+
+      await service.getTenantFileSizeSummary({
+        invokeContext: mockInvokeContext,
+      })
+
+      expect(prismaService.directory.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tenantCode: 'TEST_TENANT' } }),
+      )
+    })
+
+    it('rejects a non-admin caller without a resolved tenant', async () => {
+      mockGetUserContext.mockReturnValue({
+        userId: 'user-123',
+        tenantCode: undefined,
+        tenantRoles: [],
+      } as any)
+
+      await expect(
+        service.getTenantFileSizeSummary({ invokeContext: mockInvokeContext }),
+      ).rejects.toThrow(ForbiddenException)
+      expect(prismaService.directory.groupBy).not.toHaveBeenCalled()
+    })
+
+    it('rejects a call without an invoke context', async () => {
+      await expect(
+        service.getTenantFileSizeSummary(undefined as any),
+      ).rejects.toThrow(ForbiddenException)
+      expect(mockGetUserContext).not.toHaveBeenCalled()
+      expect(prismaService.directory.groupBy).not.toHaveBeenCalled()
+    })
+
+    it('ignores a malformed custom:roles claim when no tenant is resolved', async () => {
+      mockGetUserContext.mockReturnValue({
+        userId: 'user-123',
+        tenantCode: undefined,
+        tenantRoles: [],
+      } as any)
+
+      await expect(
+        service.getTenantFileSizeSummary({
+          invokeContext: {
+            event: {
+              requestContext: {
+                authorizer: { jwt: { claims: { 'custom:roles': 'not-json' } } },
+              },
+            },
+          } as any,
+        }),
+      ).rejects.toThrow(ForbiddenException)
+      expect(prismaService.directory.groupBy).not.toHaveBeenCalled()
     })
   })
 
@@ -1511,7 +1590,9 @@ describe('DirectoryService', () => {
     })
 
     it('reads the summary from the custom prisma model', async () => {
-      await customService.getTenantFileSizeSummary()
+      await customService.getTenantFileSizeSummary({
+        invokeContext: mockInvokeContext,
+      })
       expect(customPrisma.document.groupBy).toHaveBeenCalled()
     })
 

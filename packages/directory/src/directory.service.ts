@@ -9,6 +9,7 @@ import {
   getAuthorizerClaims,
   getUserContext,
   ICommandOptions,
+  ROLE_SYSTEM_ADMIN,
   S3Service,
   TableType,
   VER_SEPARATOR,
@@ -157,11 +158,38 @@ export class DirectoryService {
     return new DirectoryDataEntity(item as DirectoryDataEntity)
   }
 
-  async getTenantFileSizeSummary() {
+  /**
+   * File count and total file size grouped by tenant.
+   *
+   * A `system_admin` caller receives every tenant. Any other caller receives
+   * only their own tenant (taken from the JWT); a caller without a resolved
+   * tenant is rejected. A tenant-wide `system_admin` (a `custom:roles` entry
+   * without a tenant) needs no home tenant.
+   */
+  async getTenantFileSizeSummary(opts: ICommandOptions) {
+    if (!opts?.invokeContext) {
+      throw new ForbiddenException(
+        'You do not have permission to read the file size summary.',
+      )
+    }
+    const { tenantCode, tenantRoles } = getUserContext(opts.invokeContext)
+    // getUserContext resolves no roles without a tenant, so a system_admin
+    // with no home tenant is recognised from the claim's tenant-wide entries.
+    const isSystemAdmin = tenantCode
+      ? (tenantRoles ?? []).includes(ROLE_SYSTEM_ADMIN)
+      : this.hasTenantWideSystemAdminRole(opts)
+    if (!isSystemAdmin && !tenantCode) {
+      throw new ForbiddenException(
+        'You do not have permission to read the file size summary.',
+      )
+    }
+
     const fileSizeSummary = await this.prismaService[
       this.prismaModelName
     ].groupBy({
       by: ['tenantCode'],
+
+      ...(isSystemAdmin ? {} : { where: { tenantCode } }),
 
       _sum: {
         fileSize: true,
@@ -179,6 +207,29 @@ export class DirectoryService {
     })
 
     return fileSizeSummary
+  }
+
+  /**
+   * Whether the JWT's `custom:roles` grants `system_admin` without a tenant.
+   * A tenant-scoped `system_admin` entry is not counted here; it applies once
+   * that tenant is resolved.
+   */
+  private hasTenantWideSystemAdminRole(opts: ICommandOptions): boolean {
+    const raw = getAuthorizerClaims(opts.invokeContext)?.['custom:roles']
+    let roles: unknown
+    try {
+      roles = JSON.parse(raw || '[]')
+    } catch {
+      return false
+    }
+    return (
+      Array.isArray(roles) &&
+      roles.some(
+        (entry) =>
+          entry?.role === ROLE_SYSTEM_ADMIN &&
+          !(typeof entry.tenant === 'string' && entry.tenant.trim()),
+      )
+    )
   }
 
   async copy(
