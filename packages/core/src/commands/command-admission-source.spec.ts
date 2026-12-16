@@ -285,3 +285,66 @@ describe('command admission source binding', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 })
+
+describe('strict command read failures', () => {
+  const key = { pk: 'TENANT#synthetic', sk: 'CONFIG#synthetic@1' }
+  afterEach(() => jest.restoreAllMocks())
+
+  // The strict store boundary has already replaced the native error, so the
+  // reader sees one of these two classes.
+  class StrictInlineDataRejected extends BadRequestException {}
+  it.each([
+    [
+      'ServiceUnavailableException',
+      () => new ServiceUnavailableException('synthetic-secret-marker'),
+    ],
+    [
+      'StrictInlineDataRejected',
+      () => new StrictInlineDataRejected('synthetic-secret-marker'),
+    ],
+  ])(
+    'records %s before returning 503, without its message',
+    async (errorClass, make) => {
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => {})
+      const { writer, dynamo } = strictWriter()
+      dynamo.getItem.mockRejectedValue(make())
+      await expect(writer.getItem(key)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      )
+      expect(warn).toHaveBeenCalledWith(
+        `strict_inline_read_failed errorClass=${errorClass}`,
+      )
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('secret-marker')
+    },
+  )
+
+  it('emits only metadata when diagnostic logs are enabled', async () => {
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => {})
+    const diagnosticLog = { enabled: true, emit: jest.fn() }
+    const { writer, dynamo } = strictWriter(diagnosticLog)
+    dynamo.getItem.mockRejectedValue(new Error('synthetic-secret-marker'))
+    await expect(writer.getItem(key)).rejects.toMatchObject({ status: 503 })
+    expect(diagnosticLog.emit).toHaveBeenCalledWith('warn', {
+      component: 'command',
+      operation: 'read',
+      outcome: 'failed',
+      errorCategory: 'unexpected',
+    })
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('keeps the 503 when recording the read failure throws', async () => {
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => {
+      throw new Error('logger failure')
+    })
+    const { writer, dynamo } = strictWriter()
+    dynamo.getItem.mockRejectedValue(new Error('synthetic-secret-marker'))
+    await expect(writer.getItem(key)).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    )
+  })
+})

@@ -18,7 +18,7 @@ import { Environment } from './env.validation'
 import { DynamoDBExceptionFilter } from './filters'
 import { IS_LAMBDA_RUNNING } from './helpers'
 import { AppModuleOptions } from './interfaces'
-import { AppLogLevel, getLogLevels, RequestLogger } from './services'
+import { AppLogLevel, createRequestLogger } from './services'
 
 const serverSubject = new ReplaySubject<Handler>()
 
@@ -28,14 +28,7 @@ async function bootstrap(
 ) {
   const logLevel: AppLogLevel =
     (process.env.LOG_LEVEL as AppLogLevel) ?? 'verbose'
-  const logger = new RequestLogger(
-    'main',
-    {
-      logLevels: getLogLevels(logLevel),
-      timestamp: logLevel === 'verbose' || logLevel === 'debug',
-    },
-    diagnosticLog,
-  )
+  const logger = createRequestLogger(diagnosticLog)
 
   const app = await NestFactory.create(AppModule.forRoot(opts), {
     cors: true,

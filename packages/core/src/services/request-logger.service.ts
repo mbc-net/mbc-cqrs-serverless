@@ -134,3 +134,22 @@ export function getLogLevels(level: AppLogLevel): LogLevel[] {
               : 0
   return levels.slice(start)
 }
+
+/**
+ * The SDK's application logger at the level set by `LOG_LEVEL`. With an
+ * enabled diagnostic log, every message is written as a metadata record.
+ */
+export function createRequestLogger(
+  diagnosticLog?: DiagnosticLogService,
+): RequestLogger {
+  const logLevel: AppLogLevel =
+    (process.env.LOG_LEVEL as AppLogLevel) ?? 'verbose'
+  return new RequestLogger(
+    'main',
+    {
+      logLevels: getLogLevels(logLevel),
+      timestamp: logLevel === 'verbose' || logLevel === 'debug',
+    },
+    diagnosticLog,
+  )
+}

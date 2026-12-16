@@ -417,6 +417,29 @@ export class CommandService implements OnModuleInit, ICommandService {
     )
   }
 
+  /**
+   * A strict read reports any store failure as a bare 503. Record that it
+   * failed, without its message, keys or stack. The strict store has already
+   * replaced the native error, so the class only tells a rejected stored item
+   * (`StrictInlineDataRejected`) from an unavailable store
+   * (`ServiceUnavailableException`); the native cause is not recoverable here.
+   */
+  private reportStrictReadFailure(error: unknown): void {
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('warn', {
+        component: 'command',
+        operation: 'read',
+        outcome: 'failed',
+        errorCategory: 'unexpected',
+      })
+      return
+    }
+    // One string: a second string argument would become the logger context.
+    this.logger.warn(
+      `strict_inline_read_failed errorClass=${errorClassName(error)}`,
+    )
+  }
+
   private async persistInitialCommand(
     command: CommandModel,
     options: ICommandOptions,
@@ -913,7 +936,12 @@ export class CommandService implements OnModuleInit, ICommandService {
         return await this.dynamoDbService.getItem(this.tableName, observed, {
           consistentRead: true,
         })
-      } catch {
+      } catch (error) {
+        try {
+          this.reportStrictReadFailure(error)
+        } catch {
+          // The generic 503 below is returned either way.
+        }
         throw new ServiceUnavailableException(
           'Strict inline command read is unavailable',
         )
@@ -1030,7 +1058,15 @@ export class CommandService implements OnModuleInit, ICommandService {
     } else {
       this.logger.debug('updateTtl::', command)
     }
-    return await this.dynamoDbService.putItem(this.tableName, command)
+    // Update only the TTL. Re-putting the whole row would re-serialize it with
+    // this graph's rules and could move inline attributes of a strict-published
+    // version to S3, which the strict reader then rejects.
+    const updated = await this.dynamoDbService.updateTtlAttribute(
+      this.tableName,
+      { pk: key.pk, sk: previousSk },
+      ttl,
+    )
+    return updated ? command : null
   }
 
   async updateTaskToken(key: DetailKey, token: string) {

@@ -360,8 +360,9 @@ update a different destination row. Reject whitespace-only codes in
 `validateDataWriteKey` when tenant copy is used.
 
 Setting and bulk writes reach the public write methods in order:
-`createBulk` calls `createSetting`, which calls `create`; `upsertBulk` and the
-mixed bulk route call `upsertSetting`, which calls `upsert`. An override of
+`createBulk` calls `createSetting`, which calls `create`; `upsertBulk` calls
+`upsertSetting`, which calls `upsert`; and the mixed bulk route writes its data
+rows through `upsertBulk`. An override of
 any of them therefore runs on these routes too. Because of this chain,
 `validateDataWriteKey` may run more than once for one row; keep it synchronous
 and free of side effects. Bulk routes validate every item's key before the

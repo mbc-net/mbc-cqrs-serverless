@@ -428,6 +428,35 @@ export class DynamoDbService {
     return this.ddbItemToObj(res.Attributes)
   }
 
+  /**
+   * Set the TTL of an existing item without rewriting its other attributes,
+   * so an inline item is never re-serialized (for example, offloaded to S3).
+   * Returns false when the item no longer exists; nothing is created then.
+   */
+  @StrictInlineBoundary()
+  async updateTtlAttribute(
+    tableName: string,
+    key: DetailKey,
+    ttl: number | null,
+  ): Promise<boolean> {
+    try {
+      await this.client.send(
+        new UpdateItemCommand({
+          TableName: tableName,
+          Key: this.toDdbKey(key),
+          UpdateExpression: 'SET #ttl = :ttl',
+          ConditionExpression: 'attribute_exists(pk)',
+          ExpressionAttributeNames: { '#ttl': 'ttl' },
+          ExpressionAttributeValues: marshall({ ':ttl': ttl }),
+        }),
+      )
+      return true
+    } catch (error) {
+      if (error instanceof ConditionalCheckFailedException) return false
+      throw error
+    }
+  }
+
   @StrictInlineBoundary()
   async getItem(
     tableName: string,

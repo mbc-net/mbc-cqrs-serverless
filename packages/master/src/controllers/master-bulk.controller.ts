@@ -82,11 +82,15 @@ export class MasterBulkController {
     const dataBulkDto = new MasterDataCreateBulkDto()
     dataBulkDto.items = dataItems.map((d) => d.item)
 
-    // Check both sets of keys before writing any settings.
+    // Check both sets of keys before writing any settings. Data items keep the
+    // codes generated here, so they are written with the keys that were checked.
     settingItems.forEach((s) => assertValidSettingCode(s.item.code))
-    const upsertData = dataItems.length
-      ? this.masterDataService.prepareBulkUpsert(dataBulkDto, invokeContext)
-      : undefined
+    if (dataItems.length) {
+      dataBulkDto.items = this.masterDataService.prepareBulkKeys(
+        dataBulkDto,
+        invokeContext,
+      )
+    }
 
     // Settings first, so data rows can find a setting created in the same request.
     const settingResults = settingItems.length
@@ -95,7 +99,10 @@ export class MasterBulkController {
           invokeContext,
         )
       : []
-    const dataResults = upsertData ? await upsertData() : []
+    // Through upsertBulk, so a subclass override applies to this route too.
+    const dataResults = dataItems.length
+      ? await this.masterDataService.upsertBulk(dataBulkDto, invokeContext)
+      : []
 
     // Restore original input order
     const results = new Array(bulkDto.items.length)

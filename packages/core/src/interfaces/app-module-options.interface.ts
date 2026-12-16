@@ -18,7 +18,11 @@ export interface AppModuleOptions {
    * Logs become fixed metadata records. Any other message passed to the Nest
    * logger, including an application's `Logger.error(...)`, is redacted to
    * `application/log/unknown` at its original level: its text, error and
-   * stack are not written.
+   * stack are not written. `AppModule.forRoot` installs this logger as Nest's
+   * process-wide logger, so it also applies when Nest is started without
+   * `createHandler`; a `logger` passed to `NestFactory` replaces it. Being
+   * process-wide, it also replaces the logger of any other Nest app already
+   * running in the same process.
    */
   diagnosticLogPrivacy?: 'metadata-only-v1'
   /**

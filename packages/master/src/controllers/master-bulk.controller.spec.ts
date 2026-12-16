@@ -45,13 +45,13 @@ describe('MasterBulkController', () => {
 
     const mockMasterDataService = {
       upsertBulk: jest.fn(),
-      prepareBulkUpsert: jest.fn((dto, context) => {
-        for (const item of dto.items) {
+      prepareBulkKeys: jest.fn((dto) =>
+        dto.items.map((item) => {
           assertValidSettingCode(item.settingCode)
           if (item.code !== undefined) assertValidDataCode(item.code)
-        }
-        return () => mockMasterDataService.upsertBulk(dto, context)
-      }),
+          return item
+        }),
+      ),
     }
 
     const module: TestingModule = await Test.createTestingModule({

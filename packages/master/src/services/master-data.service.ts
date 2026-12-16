@@ -582,41 +582,44 @@ export class MasterDataService implements IMasterDataService {
   }
 
   async upsertBulk(createDto: MasterDataCreateBulkDto, invokeContext: IInvoke) {
-    return this.prepareBulkUpsert(createDto, invokeContext)()
+    const items = this.prepareBulkKeys(createDto, invokeContext)
+    if (this.access?.isEnabled()) {
+      // Check every item first so a forbidden one leaves nothing half-written.
+      for (const item of items) {
+        const existing = await this.dataService.getItem({
+          pk: generateMasterPk(item.tenantCode),
+          sk: generateMasterDataSk(item.settingCode, item.code),
+        })
+        await this.access.prepareDataOwner(
+          {
+            tenantCode: item.tenantCode,
+            settingCode: item.settingCode,
+            existing,
+          },
+          { invokeContext },
+        )
+      }
+    }
+    const results = []
+    for (const item of items) {
+      results.push(await this.upsertSetting(item, invokeContext))
+    }
+    return results
   }
 
-  /** Validate data keys before a mixed batch writes the settings they reference. */
-  prepareBulkUpsert(
+  /**
+   * Check every data key of a batch without writing, and return the items with
+   * their code and tenant filled in. A mixed batch calls this before it writes
+   * its settings, then passes the returned items to `upsertBulk`, so a
+   * generated code is written exactly as it was checked.
+   */
+  prepareBulkKeys(
     createDto: MasterDataCreateBulkDto,
     invokeContext: IInvoke,
-  ) {
-    const items = createDto.items.map((item) =>
+  ): MasterDataCreateDto[] {
+    return createDto.items.map((item) =>
       this.prepareSettingKey(item, invokeContext),
     )
-    return async () => {
-      if (this.access?.isEnabled()) {
-        // Check every item first so a forbidden one leaves nothing half-written.
-        for (const item of items) {
-          const existing = await this.dataService.getItem({
-            pk: generateMasterPk(item.tenantCode),
-            sk: generateMasterDataSk(item.settingCode, item.code),
-          })
-          await this.access.prepareDataOwner(
-            {
-              tenantCode: item.tenantCode,
-              settingCode: item.settingCode,
-              existing,
-            },
-            { invokeContext },
-          )
-        }
-      }
-      const results = []
-      for (const item of items) {
-        results.push(await this.upsertSetting(item, invokeContext))
-      }
-      return results
-    }
   }
 
   async updateSetting(

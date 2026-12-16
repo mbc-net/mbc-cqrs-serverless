@@ -341,6 +341,10 @@ describe('MasterDataService overrides of public write methods', () => {
       this.calls.push('upsertSetting')
       return super.upsertSetting(...args)
     }
+    async upsertBulk(...args: Parameters<MasterDataService['upsertBulk']>) {
+      this.calls.push('upsertBulk')
+      return super.upsertBulk(...args)
+    }
   }
   function overrides() {
     const f = fixture(false)
@@ -357,7 +361,7 @@ describe('MasterDataService overrides of public write methods', () => {
     ['createSetting', ['createSetting', 'create']],
     ['upsertSetting', ['upsertSetting', 'upsert']],
     ['createBulk', ['createSetting', 'create']],
-    ['upsertBulk', ['upsertSetting', 'upsert']],
+    ['upsertBulk', ['upsertBulk', 'upsertSetting', 'upsert']],
   ] as const)('%s writes through %j', async (method, chain) => {
     const f = overrides()
     await run(f.service, method, plain())
@@ -368,10 +372,42 @@ describe('MasterDataService overrides of public write methods', () => {
     })
   })
 
-  it('writes the mixed bulk route through upsertSetting and upsert', async () => {
+  it('writes the mixed bulk route through upsertBulk, upsertSetting and upsert', async () => {
     const f = overrides()
-    await f.service.prepareBulkUpsert({ items: [plain()] }, invoke)()
-    expect(f.service.calls).toEqual(['upsertSetting', 'upsert'])
+    const settings = { upsertBulk: jest.fn().mockResolvedValue([]) }
+    const controller = new MasterBulkController(
+      settings as unknown as MasterSettingService,
+      f.service,
+    )
+    await controller.upsertBulk(
+      { items: [{ code: 'S', name: 'Setting', attributes: {} }, plain()] },
+      invoke,
+    )
+    expect(f.service.calls).toEqual(['upsertBulk', 'upsertSetting', 'upsert'])
+    expect(f.commands.publishAsync).toHaveBeenCalledTimes(1)
+  })
+
+  it('writes a generated data code exactly as it was checked', async () => {
+    const f = overrides()
+    const settings = { upsertBulk: jest.fn().mockResolvedValue([]) }
+    const controller = new MasterBulkController(
+      settings as unknown as MasterSettingService,
+      f.service,
+    )
+    const checked: string[] = []
+    const assertKey = (f.service as any).assertDataWriteKey.bind(f.service)
+    jest
+      .spyOn(f.service as any, 'assertDataWriteKey')
+      .mockImplementation((key: any, context: any) => {
+        checked.push(key.code)
+        return assertKey(key, context)
+      })
+    await controller.upsertBulk(
+      { items: [dto({ settingCode: 'PLAIN', code: undefined })] },
+      invoke,
+    )
+    const written = f.commands.publishAsync.mock.calls[0][0].code
+    expect(new Set(checked)).toEqual(new Set([written]))
   })
 
   it('validates every bulk item before an override runs', async () => {

@@ -941,6 +941,53 @@ describe('strict inline publication on real DynamoDB', () => {
       }
     })
 
+    it('keeps a strict version readable after the normal graph sets its TTL', async () => {
+      const f = await namedFixture()
+      // The normal graph offloads attributes above this size to S3.
+      const get = nativeConfig.get.bind(nativeConfig)
+      const limit = jest
+        .spyOn(nativeConfig, 'get')
+        .mockImplementation((name: string) =>
+          name === 'ATTRIBUTE_LIMIT_SIZE' ? 1024 : get(name),
+        )
+      // S3 stays prohibited: the TTL update must not serialize attributes.
+      try {
+        const large = { value: 'x'.repeat(4096) }
+        await f.port.publishAsync(input('ttl-large', large), {
+          invokeContext: invoke,
+        })
+        const before = await namedRead(f.port.tableName, 'ttl-large')
+        // SET_TTL_COMMAND for version 2 expires version 1. The normal graph
+        // logs the row it updates; its logging is outside this fixture's
+        // strict privacy check, so only those entries are dropped.
+        const expiry = 4102444800
+        jest
+          .spyOn((f.normalCommands as any).ttlService, 'calculateTtl')
+          .mockResolvedValue(expiry)
+        const logged = logs.length
+        await f.normalCommands.updateTtl({
+          pk: `ASSET#${tenant}`,
+          sk: 'ttl-large@2',
+        })
+        logs.splice(logged)
+        const after = await namedRead(f.port.tableName, 'ttl-large')
+        expect(after?.attributes).toEqual(large)
+        expect(after?.ttl).toBe(expiry)
+        expect({ ...after, ttl: undefined }).toEqual({
+          ...before,
+          ttl: undefined,
+        })
+        const read = await f.port.getItem({
+          pk: `ASSET#${tenant}`,
+          sk: 'ttl-large@1',
+        })
+        expect(read?.attributes).toEqual(large)
+      } finally {
+        limit.mockRestore()
+        await f.close()
+      }
+    })
+
     it('uses a narrow strict port with real TTL/session and leaves normal publication working', async () => {
       const f = await namedFixture()
       try {

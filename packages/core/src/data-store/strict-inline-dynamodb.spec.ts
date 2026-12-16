@@ -389,6 +389,31 @@ describe('strict inline DynamoDB boundary', () => {
     expect(s3.putItem).not.toHaveBeenCalled()
   })
 
+  it('scrubs a native TTL update failure and reports a missing row as false', async () => {
+    const service = create()
+    const raw = new Error(marker)
+    Object.assign(raw, { cause: marker, $metadata: { requestId: marker } })
+    const send = jest
+      .spyOn(service.client as any, 'send')
+      .mockRejectedValue(raw)
+    const error: any = await service
+      .updateTtlAttribute('table', { pk: 'p', sk: 's' }, 1)
+      .catch((e) => e)
+    expect(error).not.toBe(raw)
+    expect(error.message).toBe('Strict inline data operation unavailable')
+    expect(JSON.stringify(error)).not.toContain(marker)
+    expect(error.cause).toBeUndefined()
+    send.mockRejectedValue(
+      new ConditionalCheckFailedException({
+        message: marker,
+        $metadata: { requestId: marker },
+      }),
+    )
+    await expect(
+      service.updateTtlAttribute('table', { pk: 'p', sk: 's' }, 1),
+    ).resolves.toBe(false)
+  })
+
   it('scrubs native failures while retaining only fixed conditional classification', async () => {
     const service = create()
     const raw = new Error(marker)

@@ -177,9 +177,10 @@ describe('command admission boundary', () => {
     await service.updateTtl({ pk: input.pk, sk: 'item@2' })
     await service.updateTaskToken({ pk: input.pk, sk: 'item@2' }, 'token')
     await service.getNextCommand({ pk: input.pk, sk: 'item@1' })
-    expect(db.putItem).toHaveBeenCalledWith(
+    expect(db.updateTtlAttribute).toHaveBeenCalledWith(
       'commands',
-      expect.objectContaining({ sk: 'item@1', ttl: 123 }),
+      { pk: input.pk, sk: 'item@1' },
+      123,
     )
     expect(db.getItem).toHaveBeenLastCalledWith(
       'commands',
@@ -192,9 +193,9 @@ describe('command admission boundary', () => {
     service.admission.mockResolvedValue([witness])
     await service.publishSync(input, options)
     expect(db.putItemWithConditions.mock.invocationCallOrder[0]).toBeLessThan(
-      db.putItem.mock.invocationCallOrder[0],
+      db.updateTtlAttribute.mock.invocationCallOrder[0],
     )
-    expect(db.putItem.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(db.updateTtlAttribute.mock.invocationCallOrder[0]).toBeLessThan(
       history.publish.mock.invocationCallOrder[0],
     )
     expect(history.publish.mock.invocationCallOrder[0]).toBeLessThan(

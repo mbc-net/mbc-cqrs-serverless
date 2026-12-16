@@ -31,6 +31,7 @@ import { addSortKeyVersion } from '../helpers/key'
 import { BadRequestException } from '@nestjs/common'
 import { TtlService } from './ttl.service'
 import {
+  ConditionalCheckFailedException,
   DynamoDBClient,
   GetItemCommand,
   PutItemCommand,
@@ -146,6 +147,17 @@ describe('CommandService', () => {
               }
               return { ...item }
             }),
+            updateTtlAttribute: jest.fn(
+              (tableName: string, key: DetailKey, ttl: number | null) => {
+                const table = dataSet[tableName] as any[]
+                const item = table?.find(
+                  ({ pk, sk }) => pk === key.pk && sk === key.sk,
+                )
+                if (!item) return false
+                item.ttl = ttl
+                return true
+              },
+            ),
             updateItem: jest.fn(
               (tableName: string, key: DetailKey, update: any) => {
                 console.log(
@@ -921,14 +933,60 @@ describe('CommandService', () => {
       dynamoDBMock.on(GetItemCommand).resolves({
         Item: {},
       })
-      dynamoDBMock.on(PutItemCommand).resolves({} as any)
+      dynamoDBMock.on(UpdateItemCommand).resolves({} as any)
       jest.spyOn(ttlService, 'calculateTtl').mockResolvedValue(-1)
       await commandService.updateTtl({
         pk: 'master',
         sk: 'test_ttl@2',
       })
 
-      expect(dynamoDBMock).toHaveReceivedCommandTimes(PutItemCommand, 1)
+      expect(dynamoDBMock).toHaveReceivedCommandTimes(PutItemCommand, 0)
+      expect(dynamoDBMock).toHaveReceivedCommandWith(UpdateItemCommand, {
+        Key: { pk: { S: 'master' }, sk: { S: 'test_ttl@1' } },
+        UpdateExpression: 'SET #ttl = :ttl',
+        ConditionExpression: 'attribute_exists(pk)',
+        ExpressionAttributeNames: { '#ttl': 'ttl' },
+        ExpressionAttributeValues: { ':ttl': { N: '-1' } },
+      })
+    })
+
+    /** Writes only the TTL, so large attributes are never re-serialized */
+    it('does not rewrite the previous command when setting its TTL', async () => {
+      dynamoDBMock.on(GetItemCommand).resolves({
+        Item: {
+          pk: { S: 'master' },
+          sk: { S: 'test_ttl@1' },
+          attributes: { M: { value: { S: 'x'.repeat(4096) } } },
+        },
+      })
+      dynamoDBMock.on(UpdateItemCommand).resolves({} as any)
+      jest.spyOn(ttlService, 'calculateTtl').mockResolvedValue(123)
+      const result = await commandService.updateTtl({
+        pk: 'master',
+        sk: 'test_ttl@2',
+      })
+
+      expect(result).toMatchObject({ sk: 'test_ttl@1', ttl: 123 })
+      expect(dynamoDBMock).toHaveReceivedCommandTimes(PutItemCommand, 0)
+      expect(dynamoDBMock).toHaveReceivedCommandTimes(UpdateItemCommand, 1)
+    })
+
+    /** A previous command deleted in the meantime is not recreated */
+    it('returns null when the previous command disappears before the update', async () => {
+      dynamoDBMock.on(GetItemCommand).resolves({
+        Item: { pk: { S: 'master' }, sk: { S: 'test_ttl@1' } },
+      })
+      dynamoDBMock.on(UpdateItemCommand).rejects(
+        new ConditionalCheckFailedException({
+          message: 'gone',
+          $metadata: {},
+        }),
+      )
+      jest.spyOn(ttlService, 'calculateTtl').mockResolvedValue(123)
+      await expect(
+        commandService.updateTtl({ pk: 'master', sk: 'test_ttl@2' }),
+      ).resolves.toBeNull()
+      expect(dynamoDBMock).toHaveReceivedCommandTimes(PutItemCommand, 0)
     })
 
     /** Skips TTL update for version 0 items (initial creation) */
