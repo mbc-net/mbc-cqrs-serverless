@@ -5,9 +5,11 @@ export class DirectoryMoveDto {
   @IsOptional()
   parentId?: string
 
+  /** @deprecated Ignored by the server; the caller's email is read from the JWT. */
   @IsString()
   @IsEmail()
-  email: string
+  @IsOptional()
+  email?: string
 
   constructor(partial: Partial<DirectoryMoveDto>) {
     Object.assign(this, partial)

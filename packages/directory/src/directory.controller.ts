@@ -1,11 +1,19 @@
-import { DetailDto, IInvoke, INVOKE_CONTEXT } from '@mbc-cqrs-serverless/core'
+import {
+  DetailDto,
+  getUserContext,
+  IInvoke,
+  INVOKE_CONTEXT,
+  parseTwoSegmentPkSkFromId,
+} from '@mbc-cqrs-serverless/core'
 import { DetailKeys } from '@mbc-cqrs-serverless/master'
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
   Logger,
+  NotFoundException,
   Param,
   Patch,
   Post,
@@ -179,17 +187,45 @@ export class DirectoryController {
   }
 
   @Post('/file/view')
-  async genViewUrl(@Body() dto: GenViewFileDto): Promise<GenViewEntity> {
+  async genViewUrl(
+    @INVOKE_CONTEXT() invokeContext: IInvoke,
+    @Body() dto: GenViewFileDto,
+  ): Promise<GenViewEntity> {
     this.logger.debug('genViewUrl:', dto)
-    return await this.directoryFileService.genViewUrl(dto.key, dto.filename)
+    // Sign only the key stored on an item the caller can read (tenant + READ
+    // checked by findOne); a client-supplied S3 key is never trusted.
+    const key = parseTwoSegmentPkSkFromId(dto.id)
+    if (!key) {
+      throw new BadRequestException('Invalid id')
+    }
+    const item = await this.directoryService.findOne(
+      { pk: key.pk, sk: key.skBase },
+      { invokeContext },
+    )
+    const s3Key = item.attributes?.s3Key
+    if (!s3Key) {
+      throw new NotFoundException('File not found')
+    }
+    return await this.directoryFileService.genViewUrl(
+      s3Key,
+      dto.filename ?? item.name,
+    )
   }
 
   @Post('/file')
   async genUploadDirectoryUrl(
+    @INVOKE_CONTEXT() invokeContext: IInvoke,
     @Body() genUploadDto: GenUploadFileDto,
   ): Promise<GenUploadEntity> {
     this.logger.debug('genUploadDto:', genUploadDto)
-
-    return await this.directoryFileService.genUploadDirectoryUrl(genUploadDto)
+    // Upload target tenant comes from the JWT, never from the body.
+    const { tenantCode } = getUserContext(invokeContext)
+    if (!tenantCode) {
+      throw new BadRequestException('Invalid tenant code')
+    }
+    return await this.directoryFileService.genUploadDirectoryUrl({
+      ...genUploadDto,
+      tenant: tenantCode,
+    })
   }
 }
