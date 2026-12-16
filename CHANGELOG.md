@@ -3,6 +3,41 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.8.4](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.4) (2026-12-16)
+
+### Upgrade Notes
+
+- **directory (security, every application that mounts the directory controller):** upgrade
+  `@mbc-cqrs-serverless/directory` to 1.8.4. The caller's identity now comes only from the
+  authenticated JWT, so clients that change behaviour by sending a different `email` or `tenant`
+  get the result for the signed-in user instead:
+  - The `email` query/body field of every directory request is deprecated and ignored. The caller
+    must have an `email` claim in the JWT (the Cognito ID token has one) for `RESTRICTED` and
+    `DOMAIN` permissions to match.
+  - `POST /api/directory/file/view` now requires `id`, the directory item id (`{pk}#{sk}`), and
+    signs the `s3Key` stored on that item after a read-permission check. The `key` field is
+    ignored; requests that send only `key` are rejected with 400.
+  - `POST /api/directory/file` ignores the body `tenant` and uploads under the caller's tenant.
+  - `PATCH /api/directory/:id/copy` rejects a `path` outside the caller's tenant prefix and now
+    requires read permission on the source item.
+- Projects scaffolded before v1.8.1 must also apply the v1.8.1 Cognito app-client fix. Otherwise a
+  user who can rewrite their own `email` attribute can still match another user's `RESTRICTED` or
+  `DOMAIN` permission within the same tenant.
+
+### Security
+
+- **directory:** Enforce tenant isolation and caller identity on every directory operation
+  ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)).
+  In 1.8.3 and earlier, `findOne`, `findHistory`, `restoreHistoryItem`, `restoreTemporary`,
+  `rename`, `move` and `copy` did not compare the item's tenant with the caller's, and every
+  permission check used the `email` sent by the client. An authenticated user could read another
+  tenant's file records by supplying a permitted email address. `POST /api/directory/file/view`
+  presigned a download URL for any key in the private bucket, and `POST /api/directory/file`
+  presigned an upload URL into any tenant's prefix. All operations now take the tenant and email
+  from the JWT, reject items from other tenants, and presign only keys the caller is allowed to
+  read or write under their own tenant.
+  ([#537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537))
+
 ## [1.8.3](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.3) (2026-12-06)
 
 ### Bug Fixes
