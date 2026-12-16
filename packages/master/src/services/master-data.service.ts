@@ -262,9 +262,13 @@ export class MasterDataService implements IMasterDataService {
    * `deleteSetting` and the copy task's update branch) do not call it. Access
    * policy restricts those per setting code only, not per `code`, and the copy
    * task's update branch skips access checks. The default checks `settingCode` and
-   * `code`; `tenantCode` is passed for the override to check. Override this
-   * method, not `create`, `upsert` or `upsertBulk`, which `createSetting`,
-   * `upsertSetting` and the mixed bulk route do not call.
+   * `code`; `tenantCode` is passed for the override to check.
+   *
+   * Setting and bulk writes go through `createSetting` / `upsertSetting` and
+   * then `create` / `upsert`, so this may run more than once for one row; keep
+   * it synchronous and free of side effects. Overrides of those write methods
+   * must not change the key: bulk routes validate every key before the first
+   * write, and a key changed later is only checked as that row is written.
    */
   protected validateDataWriteKey(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -521,35 +525,37 @@ export class MasterDataService implements IMasterDataService {
   }
 
   async createSetting(createDto: MasterDataCreateDto, invokeContext: IInvoke) {
-    return this.writeSetting(
-      this.prepareSettingKey(createDto, invokeContext),
-      invokeContext,
-      true,
+    return this.create(
+      await this.prepareSettingDto(
+        this.prepareSettingKey(createDto, invokeContext),
+      ),
+      { invokeContext },
     )
   }
 
   async createBulk(createDto: MasterDataCreateBulkDto, invokeContext: IInvoke) {
+    // Validate every key first: Promise.all would let valid items write next
+    // to a rejected one. Prepared items keep their generated code.
     const items = createDto.items.map((item) =>
       this.prepareSettingKey(item, invokeContext),
     )
     return Promise.all(
-      items.map((item) => this.writeSetting(item, invokeContext, true)),
+      items.map((item) => this.createSetting(item, invokeContext)),
     )
   }
 
   async upsertSetting(createDto: MasterDataCreateDto, invokeContext: IInvoke) {
-    return this.writeSetting(
-      this.prepareSettingKey(createDto, invokeContext),
-      invokeContext,
-      false,
+    return this.upsert(
+      await this.prepareSettingDto(
+        this.prepareSettingKey(createDto, invokeContext),
+      ),
+      { invokeContext },
     )
   }
 
-  private async writeSetting(
+  private async prepareSettingDto(
     item: MasterDataCreateDto & { code: string; tenantCode: string },
-    invokeContext: IInvoke,
-    throwIfExists: boolean,
-  ): Promise<MasterDataEntity> {
+  ): Promise<CreateMasterDataDto> {
     let seq = item.seq
     const attributes = { ...(item.attributes ?? {}) }
     if (seq == null) {
@@ -565,18 +571,14 @@ export class MasterDataService implements IMasterDataService {
       attributes['seq'] = seq
     }
 
-    return this.createOrUpsert(
-      {
-        code: item.code,
-        tenantCode: item.tenantCode,
-        name: item.name,
-        settingCode: item.settingCode,
-        attributes,
-        seq,
-      },
-      { invokeContext },
-      { throwIfExists },
-    )
+    return {
+      code: item.code,
+      tenantCode: item.tenantCode,
+      name: item.name,
+      settingCode: item.settingCode,
+      attributes,
+      seq,
+    }
   }
 
   async upsertBulk(createDto: MasterDataCreateBulkDto, invokeContext: IInvoke) {
@@ -611,7 +613,7 @@ export class MasterDataService implements IMasterDataService {
       }
       const results = []
       for (const item of items) {
-        results.push(await this.writeSetting(item, invokeContext, false))
+        results.push(await this.upsertSetting(item, invokeContext))
       }
       return results
     }

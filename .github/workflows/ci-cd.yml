@@ -193,7 +193,7 @@ jobs:
     name: Native DynamoDB Local E2E Tests
     needs: unit_tests
     runs-on: ubuntu-latest
-    # Runs a downloaded JAR, so keep the token read-only and off the disk.
+    # Runs a JAR taken from a pinned image, so keep the token read-only and off the disk.
     permissions:
       contents: read
     strategy:
@@ -223,14 +223,17 @@ jobs:
         run: npm run build
 
       - name: Install DynamoDB Local
+        env:
+          # amazon/dynamodb-local:3.3.2, pinned by digest: the JAR cannot change
+          # under us, and a tampered image would not match. Bump both together.
+          DYNAMODB_LOCAL_IMAGE: amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
         run: |
-          base=https://d1ni2b6xgvw0s0.cloudfront.net/v2.x/dynamodb_local_latest.tar.gz
-          cd "$RUNNER_TEMP"
-          curl -sSfLo dynamodb_local_latest.tar.gz "$base"
-          curl -sSfLo dynamodb_local_latest.tar.gz.sha256 "$base.sha256"
-          sha256sum -c dynamodb_local_latest.tar.gz.sha256
-          mkdir -p dynamodb-local
-          tar -xzf dynamodb_local_latest.tar.gz -C dynamodb-local
+          docker pull "$DYNAMODB_LOCAL_IMAGE"
+          container=$(docker create "$DYNAMODB_LOCAL_IMAGE")
+          docker cp "$container:/home/dynamodblocal" "$RUNNER_TEMP/dynamodb-local"
+          docker rm "$container"
+          test -f "$RUNNER_TEMP/dynamodb-local/DynamoDBLocal.jar"
+          test -d "$RUNNER_TEMP/dynamodb-local/DynamoDBLocal_lib"
           echo "STRICT_INLINE_DYNAMODB_HOME=$RUNNER_TEMP/dynamodb-local" >> "$GITHUB_ENV"
 
       - name: Run native DynamoDB e2e tests

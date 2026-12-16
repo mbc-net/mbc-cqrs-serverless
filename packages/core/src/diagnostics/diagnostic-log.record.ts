@@ -1,6 +1,7 @@
 import { types } from 'util'
 
 const components = [
+  'application',
   'bootstrap',
   'event',
   'command',
@@ -16,6 +17,7 @@ const components = [
 ] as const
 const operations = [
   'initialize',
+  'log',
   'receive',
   'dispatch',
   'publish',

@@ -60,6 +60,16 @@ describe('TtlService strict inline boundary', () => {
     ).toBe(false)
   })
 
+  it('reads the configuration strongly so a fresh setting is not missed', async () => {
+    dynamo.getItem.mockResolvedValue(null)
+    await service.calculateTtl(TableType.DATA, marker)
+    expect(dynamo.getItem).toHaveBeenCalledWith(
+      'synthetic-table',
+      expect.any(Object),
+      { consistentRead: true },
+    )
+  })
+
   it('allows an acknowledged missing configuration', async () => {
     dynamo.getItem.mockResolvedValue(null)
     await expect(

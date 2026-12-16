@@ -359,9 +359,18 @@ The default validation also accepts a `code` made only of whitespace, such as
 update a different destination row. Reject whitespace-only codes in
 `validateDataWriteKey` when tenant copy is used.
 
-Override `validateDataWriteKey` rather than `create`, `upsert` or `upsertBulk`:
-`createSetting`, `upsertSetting` and the mixed bulk route publish through
-internal helpers and do not call those public methods.
+Setting and bulk writes reach the public write methods in order:
+`createBulk` calls `createSetting`, which calls `create`; `upsertBulk` and the
+mixed bulk route call `upsertSetting`, which calls `upsert`. An override of
+any of them therefore runs on these routes too. Because of this chain,
+`validateDataWriteKey` may run more than once for one row; keep it synchronous
+and free of side effects. Bulk routes validate every item's key before the
+first write, so an override of those write methods must not change the key
+(`settingCode`, `code` or `tenantCode`): a changed key is validated only when
+that row is written, after earlier rows are already published. Put key policy
+in `validateDataWriteKey`, which can only accept or reject a key; normalize
+keys in the request (for example in the DTO or controller) before they reach
+the service.
 
 Rows projected by the old handler are repaired when their command is processed
 again (the `update` branch now rewrites `masterCode`). Rows that are not

@@ -15,6 +15,47 @@ import { Response } from 'express'
 
 import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 
+/** Service-side failures that mean DynamoDB is unavailable, not a bug here. */
+const unavailableErrors = new Set([
+  'ProvisionedThroughputExceededException',
+  'RequestLimitExceeded',
+  'ThrottlingException',
+  'InternalServerError',
+  'ServiceUnavailable',
+])
+
+/** Reads an own data property only, so no getter on the value runs. */
+function ownDataString(value: unknown, key: string): string | undefined {
+  try {
+    if (value === null || typeof value !== 'object') return undefined
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)
+    return descriptor &&
+      'value' in descriptor &&
+      typeof descriptor.value === 'string'
+      ? descriptor.value
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function exceptionName(exception: unknown): string | undefined {
+  return ownDataString(exception, 'name')
+}
+
+/**
+ * The filter does not know which store call failed, so GET and HEAD requests
+ * are recorded as reads and everything else as writes.
+ */
+function requestOperation(host: ArgumentsHost): 'read' | 'write' {
+  try {
+    const method = ownDataString(host.switchToHttp().getRequest(), 'method')
+    return method === 'GET' || method === 'HEAD' ? 'read' : 'write'
+  } catch {
+    return 'write'
+  }
+}
+
 @Catch(DynamoDBServiceException)
 export class DynamoDBExceptionFilter extends BaseExceptionFilter {
   private readonly logger = new Logger(DynamoDBExceptionFilter.name)
@@ -41,12 +82,14 @@ export class DynamoDBExceptionFilter extends BaseExceptionFilter {
     if (this.diagnosticLog?.enabled === true) {
       this.diagnosticLog.emit('error', {
         component: 'store',
-        operation: 'write',
+        operation: requestOperation(host),
         outcome: 'failed',
         errorCategory:
           exception instanceof ConditionalCheckFailedException
             ? 'version-conflict'
-            : 'unexpected',
+            : unavailableErrors.has(exceptionName(exception))
+              ? 'dependency-unavailable'
+              : 'unexpected',
       })
       const response = host.switchToHttp().getResponse<Response>()
       return this.safeResponse(

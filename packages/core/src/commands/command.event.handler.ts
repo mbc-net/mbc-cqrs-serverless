@@ -689,6 +689,9 @@ export class CommandEventHandler {
     errorDetails: any,
     reason?: CoreCommandAlarmReason,
   ): Promise<void> {
+    // Diagnostic mode writes one error-level record per alarm on both publish
+    // paths, so it survives LOG_LEVEL=error and tells delivery from failure.
+    let outcome: 'completed' | 'failed' = 'completed'
     try {
       if (this.coreAlarmPrivacy?.enabled === true) {
         await this.publishAlarm(event, undefined, reason)
@@ -696,19 +699,21 @@ export class CommandEventHandler {
         await this.publishAlarm(event, errorDetails)
       }
     } catch (alarmError) {
-      if (this.diagnosticLog?.enabled === true) {
-        this.diagnosticLog.emit('error', {
-          component: 'workflow',
-          operation: 'notify',
-          outcome: 'failed',
-        })
-      } else {
+      outcome = 'failed'
+      if (this.diagnosticLog?.enabled !== true) {
         this.logger.error(
           `[${event.commandKey.pk}] publishAlarm failed: ` +
             `${alarmError instanceof Error ? alarmError.message : 'Unknown error'}`,
           alarmError instanceof Error ? alarmError.stack : undefined,
         )
       }
+    }
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('error', {
+        component: 'workflow',
+        operation: 'notify',
+        outcome,
+      })
     }
   }
 
@@ -721,13 +726,7 @@ export class CommandEventHandler {
       await this.coreAlarmPrivacy.publish(reason || 'unknown')
       return
     }
-    if (this.diagnosticLog?.enabled === true) {
-      this.diagnosticLog.emit('debug', {
-        component: 'workflow',
-        operation: 'notify',
-        outcome: 'started',
-      })
-    } else {
+    if (this.diagnosticLog?.enabled !== true) {
       this.logger.debug('event', event)
     }
     const alarm: INotification = {
@@ -744,13 +743,8 @@ export class CommandEventHandler {
         sfnId: event.context.Execution.Id,
       },
     }
-    if (this.diagnosticLog?.enabled === true) {
-      this.diagnosticLog.emit('error', {
-        component: 'workflow',
-        operation: 'notify',
-        outcome: 'failed',
-      })
-    } else {
+    // Diagnostic mode records the outcome in publishAlarmSafely instead.
+    if (this.diagnosticLog?.enabled !== true) {
       this.logger.error('alarm:::', alarm)
     }
     await this.snsService.publish<INotification>(alarm, this.alarmTopicArn)

@@ -48,11 +48,13 @@ export class RequestLogger extends ConsoleLogger {
   ) {
     if (this.diagnosticLog?.enabled === true) {
       for (const message of messages) {
+        // Any message that is not a framework record is redacted to a fixed
+        // application label; its text, error and stack are never read.
         this.diagnosticLog.emit(
           logLevel || 'log',
           DiagnosticLogRecord.read(message) || {
-            component: 'bootstrap',
-            operation: 'initialize',
+            component: 'application',
+            operation: 'log',
             outcome: 'unknown',
           },
         )

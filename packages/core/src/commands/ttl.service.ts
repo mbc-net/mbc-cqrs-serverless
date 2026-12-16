@@ -75,10 +75,14 @@ export class TtlService implements ITtlService {
         this.dynamoDbService.getTableName(this.options.tableName, type),
       )
 
-      const ttlData = await this.dynamoDbService.getItem(masterDataTableName, {
-        pk,
-        sk,
-      })
+      // Strict publication must not miss a setting written just before it.
+      const ttlData = await this.dynamoDbService.getItem(
+        masterDataTableName,
+        { pk, sk },
+        ...(this.dynamoDbService.isStrictInline
+          ? [{ consistentRead: true }]
+          : []),
+      )
 
       const numberOfDay = ttlData?.attributes?.days // pk | sk | attributes {days: 90}
 

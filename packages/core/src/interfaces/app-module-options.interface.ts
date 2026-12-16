@@ -13,7 +13,13 @@ import { EnvironmentVariables } from '../env.validation'
  * })
  */
 export interface AppModuleOptions {
-  /** SDK core diagnostic logs only; operational wire payloads are unchanged. */
+  /**
+   * SDK core diagnostic logs only; operational wire payloads are unchanged.
+   * Logs become fixed metadata records. Any other message passed to the Nest
+   * logger, including an application's `Logger.error(...)`, is redacted to
+   * `application/log/unknown` at its original level: its text, error and
+   * stack are not written.
+   */
   diagnosticLogPrivacy?: 'metadata-only-v1'
   /**
    * Core-command SNS alarm bodies only; requires diagnosticLogPrivacy. Task

@@ -318,6 +318,75 @@ it.each(['createBulk', 'upsertBulk'] as const)(
   },
 )
 
+describe('MasterDataService overrides of public write methods', () => {
+  class Overrides extends MasterDataService {
+    readonly calls: string[] = []
+    async create(...args: Parameters<MasterDataService['create']>) {
+      this.calls.push('create')
+      return super.create(...args)
+    }
+    async upsert(...args: Parameters<MasterDataService['upsert']>) {
+      this.calls.push('upsert')
+      return super.upsert(...args)
+    }
+    async createSetting(
+      ...args: Parameters<MasterDataService['createSetting']>
+    ) {
+      this.calls.push('createSetting')
+      return super.createSetting(...args)
+    }
+    async upsertSetting(
+      ...args: Parameters<MasterDataService['upsertSetting']>
+    ) {
+      this.calls.push('upsertSetting')
+      return super.upsertSetting(...args)
+    }
+  }
+  function overrides() {
+    const f = fixture(false)
+    const service = new Overrides(
+      f.prisma,
+      f.commands as unknown as CommandService,
+      f.data as unknown as DataService,
+    )
+    return { ...f, service }
+  }
+  const plain = () => dto({ settingCode: 'PLAIN', code: 'item' })
+
+  it.each([
+    ['createSetting', ['createSetting', 'create']],
+    ['upsertSetting', ['upsertSetting', 'upsert']],
+    ['createBulk', ['createSetting', 'create']],
+    ['upsertBulk', ['upsertSetting', 'upsert']],
+  ] as const)('%s writes through %j', async (method, chain) => {
+    const f = overrides()
+    await run(f.service, method, plain())
+    expect(f.service.calls).toEqual(chain)
+    expect(f.commands.publishAsync).toHaveBeenCalledTimes(1)
+    expect(f.commands.publishAsync.mock.calls[0][0]).toMatchObject({
+      sk: 'PLAIN#item',
+    })
+  })
+
+  it('writes the mixed bulk route through upsertSetting and upsert', async () => {
+    const f = overrides()
+    await f.service.prepareBulkUpsert({ items: [plain()] }, invoke)()
+    expect(f.service.calls).toEqual(['upsertSetting', 'upsert'])
+  })
+
+  it('validates every bulk item before an override runs', async () => {
+    const f = overrides()
+    await expect(
+      f.service.createBulk(
+        { items: [plain(), dto({ settingCode: 'PLAIN', code: 'bad@1' })] },
+        invoke,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException)
+    expect(f.service.calls).toEqual([])
+    expect(f.commands.publishAsync).not.toHaveBeenCalled()
+  })
+})
+
 it('uses the configured key policy before writing either part of a mixed batch', async () => {
   const f = fixture()
   const settings = { upsertBulk: jest.fn().mockResolvedValue([]) }
