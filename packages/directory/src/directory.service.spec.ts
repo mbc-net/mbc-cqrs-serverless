@@ -964,7 +964,7 @@ describe('DirectoryService', () => {
       commandService.publishAsync.mockResolvedValue(mockData as any)
 
       const copyDto: DirectoryCopyDto = {
-        path: 'new/path',
+        path: 'TEST_TENANT/new/path',
         email: 'user@example.com',
         parentId: null,
       }
@@ -983,7 +983,7 @@ describe('DirectoryService', () => {
       dataService.getItem.mockResolvedValue(null)
 
       const copyDto: DirectoryCopyDto = {
-        path: 'new/path',
+        path: 'TEST_TENANT/new/path',
         email: 'user@example.com',
         parentId: null,
       }

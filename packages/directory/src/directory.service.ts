@@ -6,6 +6,7 @@ import {
   DetailDto,
   DynamoDbService,
   generateId,
+  getAuthorizerClaims,
   getUserContext,
   ICommandOptions,
   S3Service,
@@ -78,6 +79,29 @@ export class DirectoryService {
       moduleOptions.prismaModelName ?? DEFAULT_DIRECTORY_PRISMA_MODEL
   }
 
+  /**
+   * Caller identity for permission checks, taken from the JWT only.
+   * Rejects items whose pk belongs to another tenant.
+   * Client-supplied `email` fields on DTOs are ignored.
+   */
+  private getCaller(
+    pk: string,
+    opts: ICommandOptions,
+  ): { email?: string; tenant: string } {
+    const { tenantCode } = getUserContext(opts.invokeContext)
+    let itemTenant: string
+    try {
+      itemTenant = parsePk(pk).tenantCode
+    } catch {
+      throw new BadRequestException('Invalid tenant code')
+    }
+    if (itemTenant !== tenantCode) {
+      throw new BadRequestException('Invalid tenant code')
+    }
+    const { email } = getAuthorizerClaims(opts.invokeContext)
+    return { email, tenant: tenantCode }
+  }
+
   async create(createDto: DirectoryCreateDto, opts: ICommandOptions) {
     const { tenantCode } = getUserContext(opts.invokeContext)
     const pk = `${this.pkPrefix}${KEY_SEPARATOR}${tenantCode}`
@@ -98,7 +122,7 @@ export class DirectoryService {
         FileRole.CHANGE_PERMISSION,
         FileRole.TAKE_OWNERSHIP,
       ]
-      const user = { email: attrs.owner.email, tenant: tenantCode }
+      const user = this.getCaller(pk, opts)
 
       const canWrite = await this.hasPermission(
         parenDto,
@@ -162,9 +186,9 @@ export class DirectoryService {
     copyDto: DirectoryCopyDto,
     opts: ICommandOptions,
   ) {
-    const userContext = getUserContext(opts.invokeContext)
-    const { tenantCode, userId } = userContext
-    const { path, email, parentId } = copyDto
+    const user = this.getCaller(detailDto.pk, opts)
+    const { tenantCode, userId } = getUserContext(opts.invokeContext)
+    const { path, parentId } = copyDto
 
     const data = (await this.dataService.getItem(
       detailDto,
@@ -172,6 +196,22 @@ export class DirectoryService {
 
     if (!data) {
       throw new NotFoundException('Directory not found!')
+    }
+
+    const canRead = await this.hasPermission(
+      { pk: data.pk, sk: data.sk },
+      [
+        FileRole.READ,
+        FileRole.WRITE,
+        FileRole.CHANGE_PERMISSION,
+        FileRole.TAKE_OWNERSHIP,
+      ],
+      user,
+    )
+    if (!canRead) {
+      throw new ForbiddenException(
+        'You do not have permission to read this item.',
+      )
     }
 
     const pk = `${this.pkPrefix}${KEY_SEPARATOR}${tenantCode}`
@@ -184,6 +224,11 @@ export class DirectoryService {
       const parentAttrs = await this.getItemAttributes(parenDto)
       const parentAncestors = parentAttrs.ancestors || []
       newAncestors = [...parentAncestors, parentId]
+    }
+
+    // Copy target must stay under the caller's tenant prefix.
+    if (!path?.toLowerCase().startsWith(`${tenantCode.toLowerCase()}/`)) {
+      throw new BadRequestException('Invalid path')
     }
 
     const oldKey = data.attributes.s3Key
@@ -214,7 +259,7 @@ export class DirectoryService {
         ancestors: newAncestors,
         parentId: parentId,
 
-        owner: { email: email, ownerId: userId },
+        owner: { email: user.email, ownerId: userId },
       },
     })
     const item = await this.commandService.publishAsync(directory, opts)
@@ -227,8 +272,8 @@ export class DirectoryService {
     copyDto: DirectoryMoveDto,
     opts: ICommandOptions,
   ) {
-    const userContext = getUserContext(opts.invokeContext)
-    const { tenantCode } = userContext
+    const user = this.getCaller(detailDto.pk, opts)
+    const { tenant: tenantCode } = user
     const { parentId } = copyDto
 
     const data = (await this.dataService.getItem(
@@ -245,7 +290,6 @@ export class DirectoryService {
       FileRole.TAKE_OWNERSHIP,
     ]
     const itemDto = { pk: data.pk, sk: data.sk }
-    const user = { email: copyDto.email, tenant: tenantCode }
     const canModify = await this.hasPermission(itemDto, allowPermissions, user)
 
     if (!canModify) {
@@ -375,7 +419,7 @@ export class DirectoryService {
 
       case FilePermission.DOMAIN:
         const requiredDomain = permission.domain?.email
-        const userDomain = user.email.split('@')[1]
+        const userDomain = user?.email?.split('@')[1]
         if (requiredDomain && userDomain === requiredDomain) {
           return permission.role
         }
@@ -383,7 +427,7 @@ export class DirectoryService {
 
       case FilePermission.RESTRICTED:
         const permUser = permission.users.find(
-          (item) => item.email === user.email,
+          (item) => !!user?.email && item.email === user.email,
         )
         if (permUser) {
           return permUser.role
@@ -391,7 +435,7 @@ export class DirectoryService {
         break
 
       case FilePermission.TENANT:
-        if (tenantCode === user.tenant) {
+        if (user?.tenant && tenantCode === user.tenant) {
           return permission.role
         }
         break
@@ -403,12 +447,11 @@ export class DirectoryService {
   async findOne(
     detailDto: DetailDto,
     opts: ICommandOptions,
-    queryDto: DirectoryDetailDto,
+    // Kept for API compatibility; caller email now comes from the JWT.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    queryDto?: DirectoryDetailDto,
   ): Promise<DirectoryDataEntity> {
-    const userContext = getUserContext(opts.invokeContext)
-    const { tenantCode: tenant } = userContext
-
-    const { email } = queryDto
+    const user = this.getCaller(detailDto.pk, opts)
     const allowPermissions = [
       FileRole.READ,
       FileRole.WRITE,
@@ -416,7 +459,6 @@ export class DirectoryService {
       FileRole.TAKE_OWNERSHIP,
     ]
 
-    const user = { email: email, tenant: tenant }
     const canRead = await this.hasPermission(detailDto, allowPermissions, user)
 
     if (!canRead) {
@@ -437,12 +479,11 @@ export class DirectoryService {
   async findHistory(
     detailDto: DetailDto,
     opts: ICommandOptions,
-    queryDto: DirectoryDetailDto,
+    // Kept for API compatibility; caller email now comes from the JWT.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    queryDto?: DirectoryDetailDto,
   ): Promise<DirectoryDataListEntity> {
-    const userContext = getUserContext(opts.invokeContext)
-    const { tenantCode: tenant } = userContext
-
-    const { email } = queryDto
+    const user = this.getCaller(detailDto.pk, opts)
     const allowPermissions = [
       FileRole.READ,
       FileRole.WRITE,
@@ -450,7 +491,6 @@ export class DirectoryService {
       FileRole.TAKE_OWNERSHIP,
     ]
 
-    const user = { email: email, tenant: tenant }
     const canRead = await this.hasPermission(detailDto, allowPermissions, user)
 
     if (!canRead) {
@@ -500,6 +540,7 @@ export class DirectoryService {
     queryDto: DirectoryDetailDto,
     opts: ICommandOptions,
   ): Promise<DirectoryDataEntity> {
+    const user = this.getCaller(detailDto.pk, opts)
     const item = await this.commandService.getItem({
       pk: detailDto.pk,
       sk: `${detailDto.sk}${VER_SEPARATOR}${version}`,
@@ -510,16 +551,12 @@ export class DirectoryService {
 
     const latestItem = await this.dataService.getItem(detailDto)
 
-    const userContext = getUserContext(opts.invokeContext)
-    const { tenantCode: tenant } = userContext
-    const { email } = queryDto
     const allowPermissions = [
       FileRole.WRITE,
       FileRole.CHANGE_PERMISSION,
       FileRole.TAKE_OWNERSHIP,
     ]
 
-    const user = { email: email, tenant: tenant }
     const canWrite = await this.hasPermission(detailDto, allowPermissions, user)
 
     if (!canWrite) {
@@ -555,6 +592,7 @@ export class DirectoryService {
     queryDto: DirectoryDetailDto,
     opts: ICommandOptions,
   ): Promise<DirectoryDataEntity> {
+    const user = this.getCaller(detailDto.pk, opts)
     const data = (await this.dataService.getItem(
       detailDto,
     )) as DirectoryDataEntity
@@ -567,20 +605,11 @@ export class DirectoryService {
       throw new BadRequestException('Directory is not deleted!')
     }
 
-    const userContext = getUserContext(opts.invokeContext)
-    const { tenantCode: tenant } = userContext
-
-    const { email } = queryDto
     const allowPermissions = [
       FileRole.WRITE,
       FileRole.CHANGE_PERMISSION,
       FileRole.TAKE_OWNERSHIP,
     ]
-
-    const user = {
-      email: email,
-      tenant: tenant,
-    }
 
     const canWrite = await this.hasPermission(detailDto, allowPermissions, user)
     if (!canWrite) {
@@ -616,14 +645,7 @@ export class DirectoryService {
     updateDto: DirectoryUpdateDto,
     opts: ICommandOptions,
   ): Promise<DirectoryDataEntity> {
-    const userContext = getUserContext(opts.invokeContext)
-    const { tenantCode: tenant } = userContext
-
-    const { tenantCode } = parsePk(detailDto.pk)
-
-    if (userContext.tenantCode !== tenantCode) {
-      throw new BadRequestException('Invalid tenant code')
-    }
+    const user = this.getCaller(detailDto.pk, opts)
 
     const data = (await this.dataService.getItem(
       detailDto,
@@ -644,7 +666,6 @@ export class DirectoryService {
 
     const itemDto = { pk: data.pk, sk: data.sk }
     const attrs = updateDto.attributes as DirectoryAttributes
-    const user = { email: updateDto.email, tenant: tenant }
     const canModify = await this.hasPermission(itemDto, allowPermissions, user)
 
     if (!canModify) {
@@ -681,14 +702,7 @@ export class DirectoryService {
     updateDto: DirectoryUpdatePermissionDto,
     opts: ICommandOptions,
   ): Promise<DirectoryDataEntity> {
-    const userContext = getUserContext(opts.invokeContext)
-    const { tenantCode: tenant } = userContext
-
-    const { tenantCode } = parsePk(detailDto.pk)
-
-    if (userContext.tenantCode !== tenantCode) {
-      throw new BadRequestException('Invalid tenant code')
-    }
+    const user = this.getCaller(detailDto.pk, opts)
 
     const data = (await this.dataService.getItem(
       detailDto,
@@ -713,11 +727,6 @@ export class DirectoryService {
     }
 
     const attrs = updateDto.attributes as DirectoryUpdatePermissionAttributes
-    const user = {
-      email: updateDto.email,
-      tenant: tenant,
-    }
-
     const canModify = await this.hasPermission(itemDto, allowPermissions, user)
 
     if (!canModify) {
@@ -750,7 +759,7 @@ export class DirectoryService {
     updateDto: DirectoryRenameDto,
     opts: ICommandOptions,
   ): Promise<DirectoryDataEntity> {
-    const { tenantCode: tenant } = getUserContext(opts.invokeContext)
+    const user = this.getCaller(detailDto.pk, opts)
 
     const data = (await this.dataService.getItem(
       detailDto,
@@ -766,7 +775,6 @@ export class DirectoryService {
       FileRole.TAKE_OWNERSHIP,
     ]
     const itemDto = { pk: data.pk, sk: data.sk }
-    const user = { email: updateDto.email, tenant: tenant }
     const canModify = await this.hasPermission(itemDto, allowPermissions, user)
 
     if (!canModify) {
@@ -794,15 +802,11 @@ export class DirectoryService {
   async remove(
     key: DetailDto,
     opts: ICommandOptions,
-    queryDto: DirectoryDetailDto,
+    // Kept for API compatibility; caller email now comes from the JWT.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    queryDto?: DirectoryDetailDto,
   ) {
-    const userContext = getUserContext(opts.invokeContext)
-    const { tenantCode: tenant } = userContext
-    const { tenantCode } = parsePk(key.pk)
-
-    if (userContext.tenantCode !== tenantCode) {
-      throw new BadRequestException('Invalid tenant code')
-    }
+    const user = this.getCaller(key.pk, opts)
 
     const data = (await this.dataService.getItem(key)) as DirectoryDataEntity
     if (!data) {
@@ -811,7 +815,6 @@ export class DirectoryService {
 
     const allowPermissions = [FileRole.DELETE, FileRole.TAKE_OWNERSHIP]
     const itemDto = { pk: data.pk, sk: data.sk }
-    const user = { email: queryDto.email, tenant: tenant }
     const canModify = await this.hasPermission(itemDto, allowPermissions, user)
 
     if (!canModify) {
@@ -837,15 +840,11 @@ export class DirectoryService {
   async removeFile(
     key: DetailDto,
     opts: ICommandOptions,
-    queryDto: DirectoryDetailDto,
+    // Kept for API compatibility; caller email now comes from the JWT.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    queryDto?: DirectoryDetailDto,
   ) {
-    const userContext = getUserContext(opts.invokeContext)
-    const { tenantCode: tenant } = userContext
-    const { tenantCode } = parsePk(key.pk)
-
-    if (userContext.tenantCode !== tenantCode) {
-      throw new BadRequestException('Invalid tenant code')
-    }
+    const user = this.getCaller(key.pk, opts)
 
     const data = (await this.dataService.getItem(key)) as DirectoryDataEntity
     if (!data) {
@@ -857,11 +856,6 @@ export class DirectoryService {
       pk: data.pk,
       sk: data.sk,
     }
-    const user = {
-      email: queryDto.email,
-      tenant: tenant,
-    }
-
     const canModify = await this.hasPermission(itemDto, allowPermissions, user)
     if (!canModify) {
       throw new ForbiddenException(

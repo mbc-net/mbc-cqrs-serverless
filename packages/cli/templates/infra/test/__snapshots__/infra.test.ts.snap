@@ -423,9 +423,6 @@ exports[`snapshot test for InfraStack 1`] = `
                     ],
                   },
                 },
-                "StringEquals": {
-                  "aws:SourceAccount": "101010101010",
-                },
               },
               "Effect": "Allow",
               "Principal": {
@@ -967,9 +964,6 @@ exports[`snapshot test for InfraStack 1`] = `
                       ],
                     ],
                   },
-                },
-                "StringEquals": {
-                  "aws:SourceAccount": "101010101010",
                 },
               },
               "Effect": "Allow",
@@ -3209,9 +3203,6 @@ schema {
                       ],
                     ],
                   },
-                },
-                "StringEquals": {
-                  "aws:SourceAccount": "101010101010",
                 },
               },
               "Effect": "Allow",
