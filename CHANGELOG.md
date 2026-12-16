@@ -37,6 +37,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
   from the JWT, reject items from other tenants, and presign only keys the caller is allowed to
   read or write under their own tenant.
   ([#537](https://github.com/mbc-net/mbc-cqrs-serverless/pull/537))
+  Reported by [@kta1kri](https://github.com/kta1kri); fixed by [@tudang-z](https://github.com/tudang-z).
 
 ## [1.8.3](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.8.3) (2026-12-06)
 
