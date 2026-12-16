@@ -111,7 +111,7 @@ describe('DirectoryService tenant isolation & caller identity', () => {
     restoreTemporary: (pk, o) => service.restoreTemporary(key(pk), spoof, o),
     rename: (pk, o) => service.rename(key(pk), { name: 'x', ...spoof }, o),
     move: (pk, o) => service.move(key(pk), { ...spoof }, o),
-    copy: (pk, o) => service.copy(key(pk), { path: 'mine', ...spoof }, o),
+    copy: (pk, o) => service.copy(key(pk), { path: 'mine/x', ...spoof }, o),
     update: (pk, o) => service.update(key(pk), { name: 'x', ...spoof }, o),
     updatePermission: (pk, o) =>
       service.updatePermission(key(pk), { ...spoof }, o),
@@ -159,6 +159,16 @@ describe('DirectoryService tenant isolation & caller identity', () => {
         { invokeContext: ctx('attacker@evil.com') },
       ),
     ).rejects.toThrow(ForbiddenException)
+  })
+
+  it('copy refuses an S3 path outside the caller tenant prefix', async () => {
+    await expect(
+      service.copy(
+        key(OWN_PK),
+        { path: 'victim/dev/files' },
+        { invokeContext: ctx('victim@corp.com') },
+      ),
+    ).rejects.toThrow(BadRequestException)
   })
 
   it('denies DOMAIN/RESTRICTED instead of crashing when the JWT has no email', () => {

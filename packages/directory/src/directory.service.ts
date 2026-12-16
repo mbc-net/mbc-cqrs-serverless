@@ -226,6 +226,11 @@ export class DirectoryService {
       newAncestors = [...parentAncestors, parentId]
     }
 
+    // Copy target must stay under the caller's tenant prefix.
+    if (!path?.toLowerCase().startsWith(`${tenantCode.toLowerCase()}/`)) {
+      throw new BadRequestException('Invalid path')
+    }
+
     const oldKey = data.attributes.s3Key
     const s3Key = `${path}/${data.name}`
 
