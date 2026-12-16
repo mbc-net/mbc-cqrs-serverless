@@ -60,8 +60,9 @@ export class DirectoryController {
   }
 
   @Get('/summary')
-  async getTenantFileSizeSummary() {
-    return this.directoryService.getTenantFileSizeSummary()
+  async getTenantFileSizeSummary(@INVOKE_CONTEXT() invokeContext: IInvoke) {
+    // system_admin: every tenant; anyone else: only the caller's tenant.
+    return this.directoryService.getTenantFileSizeSummary({ invokeContext })
   }
 
   @Get('/:id')

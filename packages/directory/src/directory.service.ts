@@ -9,6 +9,7 @@ import {
   getAuthorizerClaims,
   getUserContext,
   ICommandOptions,
+  ROLE_SYSTEM_ADMIN,
   S3Service,
   TableType,
   VER_SEPARATOR,
@@ -157,11 +158,28 @@ export class DirectoryService {
     return new DirectoryDataEntity(item as DirectoryDataEntity)
   }
 
-  async getTenantFileSizeSummary() {
+  /**
+   * File count and total file size grouped by tenant.
+   *
+   * A `system_admin` caller receives every tenant. Any other caller receives
+   * only their own tenant (taken from the JWT); a caller without a resolved
+   * tenant is rejected.
+   */
+  async getTenantFileSizeSummary(opts: ICommandOptions) {
+    const { tenantCode, tenantRoles } = getUserContext(opts?.invokeContext)
+    const isSystemAdmin = (tenantRoles ?? []).includes(ROLE_SYSTEM_ADMIN)
+    if (!isSystemAdmin && !tenantCode) {
+      throw new ForbiddenException(
+        'You do not have permission to read the file size summary.',
+      )
+    }
+
     const fileSizeSummary = await this.prismaService[
       this.prismaModelName
     ].groupBy({
       by: ['tenantCode'],
+
+      ...(isSystemAdmin ? {} : { where: { tenantCode } }),
 
       _sum: {
         fileSize: true,
