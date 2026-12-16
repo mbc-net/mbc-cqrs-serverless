@@ -47,6 +47,7 @@ import { IDataSyncHandler } from '../interfaces/data-sync-handler.interface'
 import { SnsService } from '../queue/sns.service'
 import { ExplorerService } from '../services'
 import { MODULE_OPTIONS_TOKEN } from './command.module-definition'
+import { COMMAND_ADMISSION_SOURCE } from './command-admission-source'
 import { DataService } from './data.service'
 import { TableType } from './enums'
 import { CommandSyncMode } from './enums/command-sync-mode.enum'
@@ -65,6 +66,56 @@ const DYNAMODB_PARTITION_KEY_BYTES = 2048
 const DYNAMODB_SORT_KEY_BYTES = 1024
 
 const TABLE_NAME = Symbol('command')
+
+/**
+ * The class name from the prototype chain only: an error's own properties can
+ * carry caller data, so its own `constructor` is never read. Accessors are not
+ * invoked, and any failure yields a fixed name so the original error survives.
+ */
+function errorClassName(error: unknown): string {
+  try {
+    if (!(error instanceof Error)) return 'NonError'
+    const proto = Object.getPrototypeOf(error)
+    const ctor = proto
+      ? Object.getOwnPropertyDescriptor(proto, 'constructor')?.value
+      : undefined
+    const name =
+      typeof ctor === 'function'
+        ? Object.getOwnPropertyDescriptor(ctor, 'name')?.value
+        : undefined
+    return typeof name === 'string' && /^[A-Za-z_$][\w$]{0,63}$/.test(name)
+      ? name
+      : 'Error'
+  } catch {
+    return 'Error'
+  }
+}
+
+/**
+ * Classifies a strict admission hook error once. The four kinds whose status
+ * strict publication keeps are rebuilt by the framework, so later handling
+ * never inspects the hook's own value; anything else, including a value whose
+ * classification throws, returns undefined and becomes the generic 503.
+ * Keep this list in step with the publishAsync catch.
+ */
+function rebuildStrictHookError(error: unknown): Error | undefined {
+  try {
+    if (error instanceof CommandAdmissionRejectedException)
+      return new CommandAdmissionRejectedException()
+    if (error instanceof CommandAdmissionContentionException)
+      return new CommandAdmissionContentionException()
+    if (error instanceof BadRequestException) return new BadRequestException()
+    if (error instanceof ConditionalCheckFailedException)
+      return new ConditionalCheckFailedException({
+        message: 'The conditional request failed',
+        $metadata: {},
+      })
+  } catch {
+    // Unclassifiable: treated as generic below.
+  }
+  return undefined
+}
+
 const DATA_SYNC_HANDLER = Symbol(DATA_SYNC_HANDLER_METADATA)
 
 export type DataSyncHandlerType = Type<IDataSyncHandler>
@@ -75,6 +126,8 @@ export class CommandService implements OnModuleInit, ICommandService {
   private logger: Logger
   private [TABLE_NAME]: string
   private [DATA_SYNC_HANDLER]: IDataSyncHandler[] = []
+  // Only on a named strict publication writer: null until bootstrap binds it.
+  private readonly [COMMAND_ADMISSION_SOURCE]?: CommandService | null
 
   constructor(
     @Inject(MODULE_OPTIONS_TOKEN)
@@ -319,7 +372,22 @@ export class CommandService implements OnModuleInit, ICommandService {
     return await this.publishAsync(fullInput, options)
   }
 
-  /** Override in a server-owned subclass to fence initial command acceptance. */
+  /**
+   * Override in a server-owned subclass to fence initial command acceptance.
+   *
+   * A named strict publication writer (`strictPublication`) calls the hook of
+   * the module's resolved `CommandService`, so a subclass registered as that
+   * module's `CommandService` also fences `StrictPublicationPort.publishAsync`.
+   * Register such a subclass as a singleton. It may inject the publication
+   * port, which accepts calls once its registration guard has run during
+   * application bootstrap. On a
+   * strict inline writer a hook error is classified like other publication
+   * errors: `BadRequestException` is 400, `CommandAdmissionRejectedException`
+   * and `ConditionalCheckFailedException` 409,
+   * `CommandAdmissionContentionException` keeps its status, and any other error
+   * becomes a generic 503 that is logged without its message. Nothing is
+   * written.
+   */
   protected async getCommandAdmissionConditions(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     command: Readonly<CommandModel>,
@@ -329,14 +397,53 @@ export class CommandService implements OnModuleInit, ICommandService {
     return []
   }
 
+  /**
+   * Strict publication reports an untyped hook error as a bare 503. Record that
+   * it came from the hook, without its message, keys or stack.
+   */
+  private reportStrictAdmissionFailure(error: unknown): void {
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('warn', {
+        component: 'command',
+        operation: 'validate',
+        outcome: 'failed',
+        errorCategory: 'unexpected',
+      })
+      return
+    }
+    // One string: a second string argument would become the logger context.
+    this.logger.warn(
+      `strict_inline_admission_hook_failed errorClass=${errorClassName(error)}`,
+    )
+  }
+
   private async persistInitialCommand(
     command: CommandModel,
     options: ICommandOptions,
   ): Promise<void> {
-    const conditions = await this.getCommandAdmissionConditions(
-      command,
-      options,
-    )
+    let conditions: ConditionCheck[]
+    try {
+      const bound = this[COMMAND_ADMISSION_SOURCE]
+      // Fail closed: an unbound strict writer must not fall back to the base hook.
+      if (bound === null) throw new Error('Command admission source is unbound')
+      const source = bound ?? this
+      conditions = await source.getCommandAdmissionConditions(command, options)
+    } catch (error) {
+      if (this.strictInline) {
+        // The hook's value is classified here only, then replaced.
+        const rebuilt = rebuildStrictHookError(error)
+        if (rebuilt) throw rebuilt
+        try {
+          this.reportStrictAdmissionFailure(error)
+        } catch {
+          // The generic 503 below is returned either way.
+        }
+        throw new ServiceUnavailableException(
+          'Strict inline publication is unavailable',
+        )
+      }
+      throw error
+    }
     await this.dynamoDbService.putItemWithConditions(
       this.tableName,
       command,
@@ -534,6 +641,7 @@ export class CommandService implements OnModuleInit, ICommandService {
       ) {
         throw new CommandAdmissionContentionException()
       }
+      // Keep this branch list in step with rebuildStrictHookError.
       if (this.strictInline)
         throw new ServiceUnavailableException(
           'Strict inline publication is unavailable',

@@ -6,6 +6,7 @@ import { DynamoDbService } from '../data-store/dynamodb.service'
 import { StrictPublicationPort } from '../interfaces/strict-publication-port.interface'
 import { CommandEventHandler } from './command.event.handler'
 import { CommandService } from './command.service'
+import { bindAdmissionSource } from './command-admission-source'
 import { TableType } from './enums'
 import { NamedStrictPublicationAdmission } from './named-strict-publication.admission'
 
@@ -99,8 +100,17 @@ export class NamedStrictPublicationGuard implements OnApplicationBootstrap {
       const owners = this.owners(token)
       if (owners.length !== 1 || owners[0] !== module) reject()
     }
-    const normal = module.providers.get(CommandService)
-      ?.instance as CommandService
+    const normalWrapper = module.providers.get(CommandService)
+    // The admission source must be one constructed singleton. A transient or
+    // request-scoped provider exposes an unconstructed prototype here that
+    // passes instanceof, so binding it would skip the application's hook.
+    if (
+      !normalWrapper ||
+      normalWrapper.isTransient ||
+      !normalWrapper.isDependencyTreeStatic()
+    )
+      reject()
+    const normal = normalWrapper.instance as CommandService
     const strict = module.providers.get(declaration.commandToken)
       ?.instance as CommandService
     const store = module.providers.get(declaration.dataStoreToken)
@@ -129,6 +139,9 @@ export class NamedStrictPublicationGuard implements OnApplicationBootstrap {
       facade.tableName !== tableName
     )
       reject()
+    // Bound here, not injected: the port stays inactive until every
+    // declaration passes, so no publication runs before this binding.
+    if (!bindAdmissionSource(strict, normal)) reject()
     const alias = `${declaration.tableName}_CommandEventHandler`
     const aliasOwners = this.owners(alias)
     const wrapper = module.providers.get(alias)

@@ -311,9 +311,57 @@ create: { /* ... */ masterCode },
 
 Register your `MasterDataService` subclass as the `masterDataService` option of
 `MasterModule.register` or `MasterModule.registerAsync`. The built-in routes and
-copy task then use its `validateDataWriteKey` override. The copy task checks the
-destination tenant when creating a row, and bulk writes validate generated codes
-and resolved tenants before publishing Master data commands.
+copy task then use its `validateDataWriteKey` override on `create`, `upsert`,
+`createSetting`, `upsertSetting`, bulk writes and the copy task's create
+branch. Upserts are checked before the existing row is read, so a key that the
+override rejects cannot be upserted even when the row already exists. The copy
+task checks the destination tenant when creating a row, and bulk writes validate
+generated codes before publishing Master data commands; the default check covers
+`settingCode` and `code`, and `tenantCode` is passed for your override to check.
+
+`update` and `delete` of an existing row (`PUT` / `DELETE` on
+`/api/master-data/:pk/:sk` and `/api/master-data/:id`, `updateSetting`,
+`deleteSetting` and the copy task's update branch) do not call
+`validateDataWriteKey`. Access policy restricts them only per system and
+setting code, not per `code` or sort key: a user who can write a setting can
+change or delete every row under it. To protect individual keys, check the
+target key in your own update and delete path. The copy task's update branch
+runs with `skipAccessCheck: true`, so access policy does not apply to it either; it overwrites an existing row in the
+destination tenant even when the override would reject creating that key.
+
+The override receives a `validateDefault` callback that runs the default checks
+(reserved setting codes and key separators). Call it unless the override
+replaces those checks itself; an override that returns without calling it lets
+a data row take a reserved setting code and overwrite a setting row's key:
+
+```ts
+protected validateDataWriteKey(
+  item: Readonly<{ settingCode: string; code?: string; tenantCode?: string }>,
+  invokeContext: IInvoke,
+  validateDefault: () => void,
+): void {
+  validateDefault()
+  if (item.settingCode === 'RESERVED') throw new BadRequestException()
+}
+```
+
+Only `code` may be composite. An override that admits composite codes must
+still validate `settingCode` as the default does (non-empty, no `#` or `@`, and
+not `MASTER_SETTING`) and keep every `#`-separated segment of `code` free of
+`@` and non-empty after trimming whitespace; relax only the `#` check on `code`. Otherwise a key such as
+`settingCode: 'MASTER_SETTING#USER'` with `code: 'u1#FLAGS'` resolves to an
+existing personal setting row and overwrites it, and a `code` such as `#item`
+or ` #item` has a blank first segment that the copy task misreads as a legacy
+key.
+
+The default validation also accepts a `code` made only of whitespace, such as
+`' '`, and the copy task treats that row as a legacy key too, so copying it can
+update a different destination row. Reject whitespace-only codes in
+`validateDataWriteKey` when tenant copy is used.
+
+Override `validateDataWriteKey` rather than `create`, `upsert` or `upsertBulk`:
+`createSetting`, `upsertSetting` and the mixed bulk route publish through
+internal helpers and do not call those public methods.
 
 Rows projected by the old handler are repaired when their command is processed
 again (the `update` branch now rewrites `masterCode`). Rows that are not

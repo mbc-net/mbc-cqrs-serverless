@@ -776,7 +776,7 @@ describe('strict inline publication on real DynamoDB', () => {
       getItem: CommandService['getItem']
     }
 
-    async function namedFixture(initialize = true) {
+    async function namedFixture(initialize = true, extraProviders: any[] = []) {
       const publisherToken = Symbol('native named publisher')
       const dataStoreToken = Symbol('native named transport')
       const domain = `named-native-${++namedDomain}`
@@ -815,10 +815,14 @@ describe('strict inline publication on real DynamoDB', () => {
         tableName: domain,
         strictPublication: { publisherToken, dataStoreToken },
       } as any)
+      const admitted = {
+        ...registration,
+        providers: [...(registration.providers ?? []), ...extraProviders],
+      }
       let container: TestingModule | undefined
       try {
         container = await Test.createTestingModule({
-          imports: [NativeSharedServices, registration],
+          imports: [NativeSharedServices, admitted],
         }).compile()
         const port = container.get<Port>(publisherToken)
         const dedicated = container.get<DynamoDbService>(dataStoreToken)
@@ -1078,6 +1082,71 @@ describe('strict inline publication on real DynamoDB', () => {
         expect(normalPublish).not.toHaveBeenCalled()
       } finally {
         normalPublish.mockRestore()
+        await f.close()
+      }
+    })
+
+    it('applies the module admission hook through the named port on real DynamoDB', async () => {
+      const gate = { generation: '1' }
+      let gateTable = ''
+      class GatedCommands extends CommandService {
+        async getCommandAdmissionConditions() {
+          return [
+            {
+              TableName: gateTable,
+              Key: { pk: { S: 'GATE#strict' }, sk: { S: 'generation' } },
+              ConditionExpression: '#g = :g',
+              ExpressionAttributeNames: { '#g': 'generation' },
+              ExpressionAttributeValues: { ':g': { N: gate.generation } },
+            },
+          ]
+        }
+      }
+      const f = await namedFixture(true, [
+        { provide: CommandService, useClass: GatedCommands },
+      ])
+      try {
+        gateTable = f.port.tableName
+        expect(f.normalCommands).toBeInstanceOf(GatedCommands)
+        await native.send(
+          new PutItemCommand({
+            TableName: gateTable,
+            Item: {
+              pk: { S: 'GATE#strict' },
+              sk: { S: 'generation' },
+              generation: { N: '2' },
+            },
+          }),
+        )
+        await expect(
+          f.port.publishAsync(input('named-stale'), { invokeContext: invoke }),
+        ).rejects.toMatchObject({ status: 409 })
+        expect(await namedRead(gateTable, 'named-stale')).toBeUndefined()
+        expect(
+          requests.some(
+            ({ operation, input: body }) =>
+              operation === 'PutItem' && body.TableName === sessionTable,
+          ),
+        ).toBe(false)
+        requests.length = 0
+        gate.generation = '2'
+        const result = await f.port.publishAsync(input('named-current'), {
+          invokeContext: invoke,
+        })
+        expect(result?.version).toBe(1)
+        expect(
+          requests.some(
+            ({ operation, input: body }) =>
+              operation === 'TransactWriteItems' &&
+              body.TransactItems?.some(
+                (entry: any) => entry.ConditionCheck?.TableName === gateTable,
+              ),
+          ),
+        ).toBe(true)
+        expect(
+          (await namedRead(gateTable, 'named-current'))?.attributes,
+        ).toEqual({ value: marker })
+      } finally {
         await f.close()
       }
     })

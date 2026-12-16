@@ -15,6 +15,7 @@ import {
 import { SnsService } from '../queue/sns.service'
 import { ExplorerService } from '../services/explorer.service'
 import { CommandService } from './command.service'
+import { markAdmissionSourceRequired } from './command-admission-source'
 import { DataService } from './data.service'
 import { DataSyncDdsHandler } from './handlers/data-sync-dds.handler'
 import { HistoryService } from './history.service'
@@ -229,8 +230,8 @@ export function namedStrictPublicationProviders(
         history: HistoryService,
         session: SessionService,
         diagnosticLog?: DiagnosticLogService,
-      ) =>
-        new CommandService(
+      ) => {
+        const strict = new CommandService(
           strictOptions,
           store,
           explorer,
@@ -242,7 +243,12 @@ export function namedStrictPublicationProviders(
           history,
           session,
           diagnosticLog,
-        ),
+        )
+        // The guard binds the module's CommandService (an application subclass
+        // when one replaces it) before activation: same admission fence.
+        markAdmissionSourceRequired(strict)
+        return strict
+      },
     },
     {
       provide: registration.publisherToken,

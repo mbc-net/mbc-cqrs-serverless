@@ -1,9 +1,17 @@
-import { GetItemCommand } from '@aws-sdk/client-dynamodb'
-import { Global, Inject, Injectable, Logger, Module } from '@nestjs/common'
+import { ConditionCheck, GetItemCommand } from '@aws-sdk/client-dynamodb'
+import {
+  Global,
+  Inject,
+  Injectable,
+  Logger,
+  Module,
+  Scope,
+} from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { ModulesContainer } from '@nestjs/core'
 import { Test, TestingModule } from '@nestjs/testing'
 
+import * as userContext from '../context/user'
 import { DynamoDbService } from '../data-store/dynamodb.service'
 import { S3Service } from '../data-store/s3.service'
 import { SessionService } from '../data-store/session.service'
@@ -12,6 +20,7 @@ import {
   CommandModel,
   StrictPublicationPort,
 } from '../interfaces'
+import { CommandAdmissionRejectedException } from '../exceptions'
 import { ICommandOptions } from '../interfaces/command.options.interface'
 import { SnsService } from '../queue/sns.service'
 import { StepFunctionService } from '../step-func/step-function.service'
@@ -19,6 +28,56 @@ import { CommandEventHandler } from './command.event.handler'
 import { CommandModule } from './command.module'
 import { MODULE_OPTIONS_TOKEN } from './command.module-definition'
 import { CommandService } from './command.service'
+import { TtlService } from './ttl.service'
+
+// Mirrors examples/command-admission: the hook depends on a property-injected
+// server provider, so it only works on the instance Nest constructs.
+const WITNESS = Symbol('admission witness')
+const witness: ConditionCheck = {
+  TableName: 'synthetic-witness',
+  Key: { pk: { S: 'TENANT#synthetic' }, sk: { S: 'GATE' } },
+  ConditionExpression: 'attribute_exists(pk)',
+}
+@Injectable()
+class AdmittedCommands extends CommandService {
+  @Inject(WITNESS)
+  private readonly gate: { check: () => ConditionCheck }
+
+  protected async getCommandAdmissionConditions(): Promise<ConditionCheck[]> {
+    return [this.gate.check()]
+  }
+}
+function withAdmission(module: any, check: () => ConditionCheck) {
+  return {
+    ...module,
+    providers: [
+      ...(module.providers ?? []),
+      { provide: WITNESS, useValue: { check } },
+      { provide: CommandService, useClass: AdmittedCommands },
+    ],
+  }
+}
+const firstInput = {
+  pk: 'TENANT#synthetic',
+  sk: 'CONFIG#synthetic',
+  version: 0,
+  id: 'synthetic-id',
+  code: 'synthetic',
+  name: 'synthetic',
+  tenantCode: 'synthetic',
+  type: 'CONFIG',
+}
+function stubStrictPublication(store: DynamoDbService) {
+  jest
+    .spyOn(userContext, 'getUserContext')
+    .mockReturnValue({ userId: 'synthetic-user' } as any)
+  jest.spyOn(TtlService.prototype, 'calculateTtl').mockResolvedValue(null)
+  jest.spyOn(SessionService.prototype, 'put').mockResolvedValue(undefined)
+  jest.spyOn(store, 'getItem').mockResolvedValue(undefined)
+  return jest
+    .spyOn(store, 'putItemWithConditions')
+    .mockResolvedValue(undefined as any)
+}
 
 // Compile-time controls use the exported port, without executing writes.
 function assertPublicPortType(
@@ -498,6 +557,190 @@ describe('named strict publication registration', () => {
       const normal = app.select(module).get(CommandService, { strict: true })
       expect((normal as any).options.dataSyncHandlers).toEqual([Handler])
       expect((normal as any).ttlService.options.tableName).toBe('original')
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('applies the module CommandService admission hook to the strict publication port', async () => {
+    const domain = registration()
+    const module = withAdmission(domain.module, () => witness)
+    const app = await compile(module)
+    try {
+      await app.init()
+      const port = app.get<StrictPublicationPort>(domain.publisherToken)
+      const store = app.get<DynamoDbService>(domain.dataStoreToken)
+      const write = stubStrictPublication(store)
+      await port.publishAsync(firstInput as any, {} as any)
+      expect(write).toHaveBeenCalledTimes(1)
+      expect(write).toHaveBeenCalledWith(
+        port.tableName,
+        expect.objectContaining({
+          pk: firstInput.pk,
+          sk: 'CONFIG#synthetic@1',
+        }),
+        'attribute_not_exists(pk) AND attribute_not_exists(sk)',
+        [witness],
+      )
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('rejects strict publication without writing when the admission hook throws', async () => {
+    const domain = registration()
+    const module = withAdmission(domain.module, () => {
+      throw new Error('Missing server admission witness')
+    })
+    const app = await compile(module)
+    try {
+      await app.init()
+      const port = app.get<StrictPublicationPort>(domain.publisherToken)
+      const write = stubStrictPublication(
+        app.get<DynamoDbService>(domain.dataStoreToken),
+      )
+      await expect(
+        port.publishAsync(firstInput as any, {} as any),
+      ).rejects.toMatchObject({ status: 503 })
+      expect(write).not.toHaveBeenCalled()
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('starts when the admission subclass reaches the port through a helper provider', async () => {
+    const domain = registration()
+    @Injectable()
+    class ExplicitReads {
+      constructor(
+        @Inject(domain.publisherToken) readonly port: StrictPublicationPort,
+      ) {}
+    }
+    @Injectable()
+    class HelperCommands extends CommandService {
+      @Inject(ExplicitReads)
+      private readonly reads: ExplicitReads
+
+      protected async getCommandAdmissionConditions(): Promise<
+        ConditionCheck[]
+      > {
+        return this.reads.port ? [witness] : []
+      }
+    }
+    const module = {
+      ...domain.module,
+      providers: [
+        ...(domain.module.providers ?? []),
+        ExplicitReads,
+        { provide: CommandService, useClass: HelperCommands },
+      ],
+    }
+    const app = await compile(module)
+    try {
+      await app.init()
+      const port = app.get<StrictPublicationPort>(domain.publisherToken)
+      const write = stubStrictPublication(
+        app.get<DynamoDbService>(domain.dataStoreToken),
+      )
+      await port.publishAsync(firstInput as any, {} as any)
+      expect(write).toHaveBeenCalledWith(
+        port.tableName,
+        expect.anything(),
+        expect.any(String),
+        [witness],
+      )
+    } finally {
+      await app.close()
+    }
+  }, 15000)
+
+  it.each([
+    ['transient', Scope.TRANSIENT],
+    ['request', Scope.REQUEST],
+  ])(
+    'rejects a %s-scoped admission subclass before activation',
+    async (_label, scope) => {
+      const domain = registration()
+      @Injectable({ scope })
+      class ScopedCommands extends CommandService {
+        @Inject(WITNESS)
+        private readonly gate?: { check: () => ConditionCheck }
+
+        // A table getter must not let an uninitialized prototype pass the guard.
+        get tableName(): string {
+          return 'test-fixture-ledger-command'
+        }
+        set tableName(_value: string) {}
+
+        protected async getCommandAdmissionConditions(): Promise<
+          ConditionCheck[]
+        > {
+          return this.gate ? [this.gate.check()] : []
+        }
+      }
+      const module = {
+        ...domain.module,
+        providers: [
+          ...(domain.module.providers ?? []),
+          { provide: WITNESS, useValue: { check: () => witness } },
+          { provide: CommandService, useClass: ScopedCommands },
+        ],
+      }
+      const app = await compile(module)
+      try {
+        await expect(app.init()).rejects.toThrow(
+          'Invalid named strict publication registration',
+        )
+      } finally {
+        await app.close().catch(() => undefined)
+      }
+    },
+  )
+
+  it('keeps a typed admission rejection as 409 without writing', async () => {
+    const domain = registration()
+    const module = withAdmission(domain.module, () => {
+      throw new CommandAdmissionRejectedException()
+    })
+    const app = await compile(module)
+    try {
+      await app.init()
+      const port = app.get<StrictPublicationPort>(domain.publisherToken)
+      const write = stubStrictPublication(
+        app.get<DynamoDbService>(domain.dataStoreToken),
+      )
+      await expect(
+        port.publishAsync(firstInput as any, {} as any),
+      ).rejects.toMatchObject({ status: 409 })
+      expect(write).not.toHaveBeenCalled()
+    } finally {
+      await app.close()
+    }
+  })
+
+  it('applies an appended admission subclass to a standalone strict profile', async () => {
+    const transport = Symbol('standalone strict')
+    const module = withAdmission(
+      CommandModule.register({
+        tableName: 'standalone',
+        safety: { profile: 'strict-inline-v1' },
+        strictDataStoreToken: transport,
+      } as any),
+      () => witness,
+    )
+    const app = await compile(module)
+    try {
+      await app.init()
+      const service = app.select(module).get(CommandService, { strict: true })
+      expect(service).toBeInstanceOf(AdmittedCommands)
+      const write = stubStrictPublication(app.get<DynamoDbService>(transport))
+      await service.publishAsync(firstInput as any, {} as any)
+      expect(write).toHaveBeenCalledWith(
+        service.tableName,
+        expect.anything(),
+        expect.any(String),
+        [witness],
+      )
     } finally {
       await app.close()
     }

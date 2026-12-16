@@ -250,7 +250,22 @@ export class MasterDataService implements IMasterDataService {
     return this.createOrUpsert(dto, opts, { throwIfExists: false })
   }
 
-  /** Synchronous server-owned namespace policy; the default key guards stay intact. */
+  /**
+   * Synchronous server-owned namespace policy. Call `validateDefault()` to keep
+   * the default key guards (reserved setting codes and separators); an override
+   * that returns without calling it removes them.
+   *
+   * Runs on `create`, `upsert` (before the existing row is read),
+   * `createSetting`, `upsertSetting`, bulk writes and the copy task's create
+   * branch. `update`
+   * and `delete` of an existing row (including `updateSetting`,
+   * `deleteSetting` and the copy task's update branch) do not call it. Access
+   * policy restricts those per setting code only, not per `code`, and the copy
+   * task's update branch skips access checks. The default checks `settingCode` and
+   * `code`; `tenantCode` is passed for the override to check. Override this
+   * method, not `create`, `upsert` or `upsertBulk`, which `createSetting`,
+   * `upsertSetting` and the mixed bulk route do not call.
+   */
   protected validateDataWriteKey(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     item: Readonly<{
