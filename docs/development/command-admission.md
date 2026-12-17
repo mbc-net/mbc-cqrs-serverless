@@ -68,7 +68,16 @@ The hook runs after existing input/version validation, dirty checking and comman
 metadata construction, immediately before the initial command is serialized.
 It receives the persisted versioned sort key in every path. `publishSync`,
 `publishAsync`, and `duplicate` share this boundary; partial update entry points
-continue to merge/delegate to the corresponding publisher. A no-op dirty check
+continue to merge/delegate to the corresponding publisher. A `CommandModule`
+registered with `strictPublication` builds a separate strict writer for
+`StrictPublicationPort.publishAsync`; that writer calls the hook of the module's
+resolved `CommandService`, so a subclass registered as the module's
+`CommandService` fences both publishers. Register that subclass as a singleton
+whose dependency tree has no request-scoped provider; otherwise the module fails
+to start. It may inject the publication port. The port
+accepts calls once the registration guard has validated every registration
+during application bootstrap; start work that assumes the whole application
+started only after `app.init()` resolves. A no-op dirty check
 still returns without calling the hook. Existing TTL calculation may read before
 the hook; initial-command persistence and downstream writes have not occurred.
 
@@ -77,11 +86,33 @@ checks)` sends one `TransactWriteItemsCommand` containing the command `Put` and
 then only `ConditionCheck` entries. The command retains
 `attribute_not_exists(pk) AND attribute_not_exists(sk)`. Without checks it calls
 the original `putItem`. Both use the same private serializer, preserving dates,
-undefined removal, class instances, and large-attribute S3 offload. Input
-attributes are not replaced with an S3 pointer.
+undefined removal, class instances, and, on the normal publisher,
+large-attribute S3 offload. Input attributes are not replaced with an S3
+pointer. A strict inline writer never offloads to S3: it keeps attributes
+inline and rejects with 400, before any write, an `attributes` value whose JSON
+form exceeds 96 KiB in total (not per property) or a DynamoDB item over
+120 KiB.
 
-Hook exceptions propagate unchanged, and transaction failures propagate as
-described in [Rejections and HTTP responses](#rejections-and-http-responses).
+Hook exceptions propagate unchanged, except on a strict inline writer (the
+`strict-inline-v1` profile and `StrictPublicationPort`). There a hook error is
+classified like any other publication error, and nothing is written:
+`BadRequestException` is 400, `CommandAdmissionRejectedException` and
+`ConditionalCheckFailedException` are 409, `CommandAdmissionContentionException`
+keeps its status, and any other error is 503. `ConditionalCheckFailedException`
+is an AWS SDK error: it becomes 409 through the `DynamoDBExceptionFilter` that
+`bootstrap()` registers, so an application that creates its Nest app itself must
+register that filter too. When a hook error is replaced by the generic 503, it is
+logged as `strict_inline_admission_hook_failed errorClass=<class name>` only,
+or as diagnostic metadata when diagnostic log privacy is enabled. The admission
+subclass must be a singleton: a transient or request-scoped `CommandService`
+fails the registration guard. On the normal publisher, transaction failures
+propagate as described in
+[Rejections and HTTP responses](#rejections-and-http-responses). A strict inline
+writer differs: a failed check is `CommandAdmissionRejectedException` (409) and
+a version conflict is `ConditionalCheckFailedException` (409), both without the
+AWS cause; a transaction conflict is `CommandAdmissionContentionException` (503);
+and any other cancellation, including one without reasons, is a generic 503
+with no AWS exception or cause attached.
 There is no plain-Put
 fallback. Sync TTL/history/data/handlers/status and async session writes run only
 after successful acceptance, in their existing order. Duplicate retains its
