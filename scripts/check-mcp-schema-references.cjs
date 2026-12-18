@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict')
+const { once } = require('node:events')
+const { createServer } = require('node:http')
 const { createRequire } = require('node:module')
 const { resolve } = require('node:path')
 
@@ -27,6 +29,34 @@ assert.deepEqual(validate(input), {
 })
 assert.equal(validate({ name: '' }).valid, false)
 
+const serverInfo = { name: 'fixture', version: '1.0.0' }
+
+async function verifyInitialize(request) {
+  const protocolVersion = '2025-03-26'
+  const response = await request({
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'initialize',
+      params: {
+        protocolVersion,
+        capabilities: {},
+        clientInfo: { name: 'fixture-client', version: '1.0.0' },
+      },
+    }),
+  })
+  assert.equal(response.status, 200)
+  const body = await response.json()
+  assert.equal(body.id, 1)
+  assert.equal(body.result.protocolVersion, protocolVersion)
+  assert.deepEqual(body.result.serverInfo, serverInfo)
+}
+
 async function checkSdkHttpAdapter() {
   const sdkRequire = createRequire(
     mcpRequire.resolve('@modelcontextprotocol/sdk/server/stdio.js'),
@@ -37,7 +67,6 @@ async function checkSdkHttpAdapter() {
     '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js',
   )
   const app = new Hono()
-  const serverInfo = { name: 'fixture', version: '1.0.0' }
   const server = new McpServer(serverInfo)
   const transport = new WebStandardStreamableHTTPServerTransport({
     enableJsonResponse: true,
@@ -45,35 +74,47 @@ async function checkSdkHttpAdapter() {
   try {
     await server.connect(transport)
     app.post('/mcp', (context) => transport.handleRequest(context.req.raw))
-    const protocolVersion = '2025-03-26'
-    const response = await app.request('/mcp', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream',
-      },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'initialize',
-        params: {
-          protocolVersion,
-          capabilities: {},
-          clientInfo: { name: 'fixture-client', version: '1.0.0' },
-        },
-      }),
-    })
-    assert.equal(response.status, 200)
-    const body = await response.json()
-    assert.equal(body.id, 1)
-    assert.equal(body.result.protocolVersion, protocolVersion)
-    assert.deepEqual(body.result.serverInfo, serverInfo)
+    await verifyInitialize((options) => app.request('/mcp', options))
   } finally {
     await server.close()
   }
 }
 
-checkSdkHttpAdapter().catch((error) => {
-  console.error(error)
-  process.exitCode = 1
-})
+async function checkSdkNodeHttpAdapter() {
+  const { McpServer } = mcpRequire('@modelcontextprotocol/sdk/server/mcp.js')
+  const { StreamableHTTPServerTransport } = mcpRequire(
+    '@modelcontextprotocol/sdk/server/streamableHttp.js',
+  )
+  const server = new McpServer(serverInfo)
+  const transport = new StreamableHTTPServerTransport({
+    enableJsonResponse: true,
+  })
+  const httpServer = createServer((request, response) => {
+    transport.handleRequest(request, response).catch((error) => {
+      console.error(error)
+      response.destroy(error)
+    })
+  })
+  try {
+    await server.connect(transport)
+    httpServer.listen(0, '127.0.0.1')
+    await once(httpServer, 'listening')
+    const { port } = httpServer.address()
+    await verifyInitialize((options) =>
+      fetch(`http://127.0.0.1:${port}/mcp`, {
+        ...options,
+        signal: AbortSignal.timeout(5000),
+      }),
+    )
+  } finally {
+    httpServer.close()
+    await server.close()
+  }
+}
+
+checkSdkHttpAdapter()
+  .then(checkSdkNodeHttpAdapter)
+  .catch((error) => {
+    console.error(error)
+    process.exitCode = 1
+  })
