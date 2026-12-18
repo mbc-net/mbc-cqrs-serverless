@@ -549,3 +549,9 @@ The package registry stack uses Sigstore to create signature verification polici
 
 - Extended the existing Node.js 22 CI fixture that applies the CLI's NestJS dependency alignment and installs locally packed workspace packages. After the application build and Lambda checks, the fixture reinstalls from the generated lockfile with `npm ci --omit=dev`. It checks that the application and MBC Core resolve the same NestJS 11 installation, logs its version, and runs the production npm audit with the same High threshold as the workspace.
 - The generated application's clean production install resolved `@nestjs/core@11.2.14`. The production audit reported zero vulnerabilities in this run. The tracked template lockfile still supports generating projects with older MBC Core versions, so its separate Dependabot finding is outside this verification.
+
+## Hono Node server follow-up
+
+- The MCP server entry point uses stdio. Its SDK also includes a Node HTTP transport backed by `@hono/node-server`. Added a loopback MCP initialization to the existing CI check and kept the existing Web Standard HTTP and schema tests. The expanded fixture passed with `1.19.14`.
+- Scoped the override to the MCP SDK and updated the workspace lockfile to `@hono/node-server@2.1.13`. This version satisfies the SDK's declared range and retains the MIT license. The expanded fixture passed on Node.js 22 and 24 after a clean install.
+- The production npm audit no longer reports `@hono/node-server`. Three Moderate entries remain for other packages, with zero High or Critical entries. All 283 MCP workspace tests passed with a writable npm cache, and the final diff review found no outstanding issues. The workspace override applies to this repository's installation.

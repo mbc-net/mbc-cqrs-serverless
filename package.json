@@ -141,6 +141,9 @@
     ]
   },
   "overrides": {
+    "@modelcontextprotocol/sdk": {
+      "@hono/node-server": "2.1.13"
+    },
     "xml2js": "^0.6.2",
     "trim-newlines": "^3.0.1",
     "jsonwebtoken": "^9.0.2",
