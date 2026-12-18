@@ -1,5 +1,12 @@
 const assert = require('node:assert/strict')
-const { mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
+const {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} = require('node:fs')
 const { createRequire } = require('node:module')
 const { tmpdir } = require('node:os')
 const { join, resolve } = require('node:path')
@@ -49,9 +56,33 @@ async function main() {
   const simulatorRequire = createRequire(
     projectRequire.resolve('@aws-amplify/amplify-appsync-simulator'),
   )
+  const { time } = simulatorRequire('./velocity/util/time')
+  const timestamp = Date.UTC(2026, 0, 1)
+  assert.equal(
+    time().epochMilliSecondsToFormatted(
+      timestamp,
+      'yyyy-MM-dd HH:mm',
+      'Asia/Tokyo',
+    ),
+    '2026-01-01 09:00',
+  )
+
   const amplifyRequire = createRequire(
     simulatorRequire.resolve('@aws-amplify/amplify-cli-core/package.json'),
   )
+  const execa = amplifyRequire('execa')
+  const argument = 'argument with spaces'
+  const child = await execa(
+    process.execPath,
+    ['-p', 'process.argv[1]', '--', argument],
+    { timeout: 5000 },
+  )
+  assert.equal(child.stdout, argument)
+  await assert.rejects(
+    execa(process.execPath, ['-e', 'process.exit(2)'], { timeout: 5000 }),
+    { exitCode: 2 },
+  )
+
   const { BannerMessage } = amplifyRequire('./lib/banner-message')
 
   const banner = new BannerMessage('2.16.10')
@@ -69,12 +100,130 @@ async function main() {
   ]
   assert.equal(await banner.getMessages('test'), 'Supported')
 
+  const { Yarn2LockParser } = amplifyRequire(
+    './lib/amplify-node-pkg-detector/yarn2-lock-parser',
+  )
+  const yarnLock = new Yarn2LockParser().parseLockFile(
+    '__metadata:\n  version: 6\n"example@npm:1.2.3":\n  version: 1.2.3\n',
+  )
+  assert.deepEqual(yarnLock.dependencies, {
+    'example@1.2.3': { version: '1.2.3' },
+  })
+
   const cdkRequire = createRequire(
     amplifyRequire.resolve('aws-cdk-lib/package.json'),
   )
   const { Manifest } = cdkRequire('@aws-cdk/cloud-assembly-schema')
   const dir = mkdtempSync(join(tmpdir(), 'appsync-dependency-check-'))
   try {
+    const JSZip = require('jszip')
+    const extractZip = amplifyRequire('./lib/extractZip')
+    const archive = new JSZip()
+    archive.file('data/config.json', '{"enabled":true}')
+    archive.file('metadata/readme.txt', 'Skipped metadata')
+    const archivePath = join(dir, 'package.zip')
+    const archiveOutput = join(dir, 'extracted')
+    writeFileSync(
+      archivePath,
+      await archive.generateAsync({
+        type: 'nodebuffer',
+        compression: 'DEFLATE',
+      }),
+    )
+    await extractZip(archivePath, {
+      dir: archiveOutput,
+      skipEntryPrefixes: ['metadata'],
+    })
+    assert.deepEqual(
+      JSON.parse(readFileSync(join(archiveOutput, 'data/config.json'), 'utf8')),
+      { enabled: true },
+    )
+    assert.equal(existsSync(join(archiveOutput, 'metadata')), false)
+
+    const { CLIInputSchemaValidator } = amplifyRequire(
+      './lib/category-interfaces/category-base-schema-generator',
+    )
+    const schemaDirectory = join(dir, 'resources', 'schemas', 'fixture')
+    mkdirSync(schemaDirectory, { recursive: true })
+    writeFileSync(
+      join(schemaDirectory, 'request.schema.json'),
+      JSON.stringify({
+        type: 'object',
+        required: ['name'],
+        properties: { name: { type: 'string' } },
+      }),
+    )
+    const validator = new CLIInputSchemaValidator(
+      {
+        amplify: { getCategoryPluginInfo: () => ({ packageLocation: dir }) },
+      },
+      'fixture',
+      'api',
+      'request',
+    )
+    assert.equal(await validator.validateInput('{"name":"example"}'), true)
+    await assert.rejects(
+      validator.validateInput('{"name":1}'),
+      /did not validate/,
+    )
+
+    writeFileSync(join(dir, 'schema.graphql'), 'type Query { status: String }')
+    writeFileSync(
+      join(dir, 'README.txt'),
+      'Ignored by the GraphQL file filter.',
+    )
+    const globby = amplifyRequire('globby')
+    assert.deepEqual(await globby('**/*.graphql', { cwd: dir }), [
+      'schema.graphql',
+    ])
+
+    const ejsRequire = createRequire(amplifyRequire.resolve('ejs'))
+    const jakeRequire = createRequire(ejsRequire.resolve('jake'))
+    const { FileList } = jakeRequire('filelist')
+    const fileList = new FileList()
+    fileList.include(join(dir, '*.{graphql,txt}'))
+    fileList.exclude(join(dir, 'README.txt'))
+    assert.deepEqual(fileList.toArray(), [join(dir, 'schema.graphql')])
+
+    const tsNodeDevRequire = createRequire(
+      projectRequire.resolve('ts-node-dev'),
+    )
+    const rimrafRequire = createRequire(tsNodeDevRequire.resolve('rimraf'))
+    assert.deepEqual(rimrafRequire('glob').sync('*.graphql', { cwd: dir }), [
+      'schema.graphql',
+    ])
+    const watcherRequire = createRequire(tsNodeDevRequire.resolve('chokidar'))
+    const anymatch = watcherRequire('anymatch')
+    assert.equal(anymatch('**/*.graphql', 'schema.graphql'), true)
+    assert.equal(anymatch('**/*.graphql', 'README.txt'), false)
+    const readdirp = watcherRequire('readdirp')
+    const files = await readdirp.promise(dir, { fileFilter: '*.graphql' })
+    assert.deepEqual(
+      files.map((file) => file.basename),
+      ['schema.graphql'],
+    )
+
+    const { CFNTemplateFormat, readCFNTemplate, writeCFNTemplate } =
+      amplifyRequire('./lib/cfnUtilities')
+    const templatePath = join(dir, 'template.yaml')
+    writeFileSync(
+      templatePath,
+      'Outputs:\n  Region:\n    Value: !Ref AWS::Region\n',
+    )
+    const template = { Outputs: { Region: { Value: { Ref: 'AWS::Region' } } } }
+    assert.deepEqual(readCFNTemplate(templatePath), {
+      templateFormat: CFNTemplateFormat.YAML,
+      cfnTemplate: template,
+    })
+    const outputPath = join(dir, 'output.yaml')
+    await writeCFNTemplate(template, outputPath, {
+      templateFormat: CFNTemplateFormat.YAML,
+    })
+    assert.deepEqual(readCFNTemplate(outputPath), {
+      templateFormat: CFNTemplateFormat.YAML,
+      cfnTemplate: template,
+    })
+
     const path = join(dir, 'manifest.json')
     const manifest = { version: Manifest.version(), artifacts: {} }
     Manifest.saveAssemblyManifest(manifest, path)

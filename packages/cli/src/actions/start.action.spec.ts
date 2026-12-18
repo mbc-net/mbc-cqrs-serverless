@@ -1,3 +1,4 @@
+import { setImmediate, setTimeout } from 'node:timers/promises'
 import startAction from './start.action'
 
 describe('Start Action', () => {
@@ -18,17 +19,19 @@ describe('Start Action', () => {
         const results = await Promise.all([
           startAction(),
           startAction(),
-          startAction()
+          startAction(),
         ])
 
-        results.forEach(result => {
+        results.forEach((result) => {
           expect(result).toBeUndefined()
         })
       })
 
       it('should handle concurrent start action calls', async () => {
-        const promises = Array(5).fill(null).map(() => startAction())
-        
+        const promises = Array(5)
+          .fill(null)
+          .map(() => startAction())
+
         await expect(Promise.all(promises)).resolves.not.toThrow()
       })
     })
@@ -54,14 +57,12 @@ describe('Start Action', () => {
 
       it('should handle start action in different execution contexts', async () => {
         await expect(startAction()).resolves.not.toThrow()
-        
-        setTimeout(async () => {
-          await expect(startAction()).resolves.not.toThrow()
-        }, 0)
-        
-        setImmediate(async () => {
-          await expect(startAction()).resolves.not.toThrow()
-        })
+
+        await setTimeout(0)
+        await expect(startAction()).resolves.not.toThrow()
+
+        await setImmediate()
+        await expect(startAction()).resolves.not.toThrow()
       })
     })
   })

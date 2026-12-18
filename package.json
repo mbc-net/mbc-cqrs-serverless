@@ -165,7 +165,27 @@
     "body-parser@2": "^2.4.0",
     "semver@5": "5.7.3",
     "semver@6": "6.3.2",
-    "semver@7": "7.8.6"
+    "semver@7": "7.8.6",
+    "nx": {
+      "smol-toml": "1.9.1"
+    },
+    "axios@1": "1.22.0",
+    "brace-expansion@5": "5.0.12",
+    "jsonpath": {
+      "underscore": "1.13.8"
+    },
+    "mailparser": {
+      "linkify-it@5": "5.0.4"
+    },
+    "@aws-sdk/xml-builder": {
+      "fast-xml-parser": "5.12.1"
+    },
+    "@serverless/platform-client": {
+      "adm-zip@0.5": "0.6.1"
+    },
+    "lerna": {
+      "pacote@21": "21.5.3"
+    }
   },
   "dependencies": {
     "jszip": "^3.10.1"
