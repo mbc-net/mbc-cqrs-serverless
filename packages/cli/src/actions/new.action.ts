@@ -13,6 +13,7 @@ import {
 import path from 'path'
 
 import { logger } from '../ui'
+import { alignTemplateNestDependencies } from './template-nest-dependencies'
 
 /* eslint-disable no-console */
 export default async function newAction(
@@ -31,9 +32,7 @@ export default async function newAction(
   let packageVersion
 
   if (version === 'latest') {
-    packageVersion = `^${
-      getPackageVersion('@mbc-cqrs-serverless/core', true)[0]
-    }` //  use the latest patch and minor versions
+    packageVersion = getPackageVersion('@mbc-cqrs-serverless/core', true)[0]
   } else {
     const versions = getPackageVersion('@mbc-cqrs-serverless/core')
     const regex = new RegExp(`^${version}(?![0-9]).*$`) // start with version and not directly follow by a digit
@@ -41,7 +40,7 @@ export default async function newAction(
     if (versions.includes(version)) {
       packageVersion = version // specific version
     } else if (matchVersions.length !== 0) {
-      packageVersion = `^${matchVersions.at(-1)}` // use the patch and minor versions
+      packageVersion = matchVersions.at(-1)
     } else {
       logger.error(
         `The specified package version does not exist. Please choose a valid version! ${versions}`,
@@ -58,7 +57,22 @@ export default async function newAction(
   mkdirSync(destDir, { recursive: true })
   useTemplate(destDir)
 
-  usePackageVersion(destDir, packageVersion, projectName)
+  const selectedVersion = packageVersion
+  if (!/^\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/.test(selectedVersion)) {
+    throw new Error('Invalid MBC package version')
+  }
+  const coreDependencies = JSON.parse(
+    execSync(
+      `npm view @mbc-cqrs-serverless/core@${selectedVersion} dependencies --json`,
+      { encoding: 'utf8' },
+    ).toString() || '{}',
+  )
+  usePackageVersion(
+    destDir,
+    packageVersion,
+    projectName,
+    coreDependencies ?? {},
+  )
 
   // mv gitignore .gitignore
   const gitignore = path.join(destDir, 'gitignore')
@@ -125,6 +139,7 @@ function usePackageVersion(
   destDir: string,
   packageVersion: string,
   projectName?: string,
+  coreDependencies: Record<string, string> = {},
 ) {
   const packageJson = JSON.parse(
     readFileSync(path.join(__dirname, '../../package.json')).toString(),
@@ -139,6 +154,11 @@ function usePackageVersion(
   tplPackageJson.dependencies['@mbc-cqrs-serverless/core'] = packageVersion
   tplPackageJson.devDependencies['@mbc-cqrs-serverless/cli'] =
     packageJson.version
+  alignTemplateNestDependencies(
+    destDir,
+    tplPackageJson.devDependencies,
+    coreDependencies,
+  )
 
   writeFileSync(fname, JSON.stringify(tplPackageJson, null, 2))
 }

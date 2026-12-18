@@ -5,6 +5,7 @@ import serverlessExpress from '@codegenie/serverless-express'
 import { ClassSerializerInterceptor, ValidationPipe } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { HttpAdapterHost, NestFactory, Reflector } from '@nestjs/core'
+import type { NestExpressApplication } from '@nestjs/platform-express'
 import { Context, Handler } from 'aws-lambda'
 import * as express from 'express'
 import { firstValueFrom, ReplaySubject } from 'rxjs'
@@ -30,17 +31,21 @@ async function bootstrap(
     (process.env.LOG_LEVEL as AppLogLevel) ?? 'verbose'
   const logger = createRequestLogger(diagnosticLog)
 
-  const app = await NestFactory.create(AppModule.forRoot(opts), {
-    cors: true,
-    logger,
-    ...(diagnosticLog?.enabled === true ? { abortOnError: false } : {}),
-  })
+  const app = await NestFactory.create<NestExpressApplication>(
+    AppModule.forRoot(opts),
+    {
+      cors: true,
+      logger,
+      ...(diagnosticLog?.enabled === true ? { abortOnError: false } : {}),
+    },
+  )
 
   const configure = async () => {
     const configService = app.get(ConfigService)
     const bodySizeLimit =
       configService.get<string>('REQUEST_BODY_SIZE_LIMIT') || '100kb'
 
+    app.set('query parser', 'extended')
     app.use(express.json({ limit: bodySizeLimit }))
     app.use(express.urlencoded({ limit: bodySizeLimit, extended: true }))
 

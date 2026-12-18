@@ -67,7 +67,11 @@ export class MasterRdsEntity {
   @ApiProperty({ required: false })
   syncDate?: Date
 
-  @ApiProperty({ type: 'object', required: false })
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: true,
+    selfRequired: false,
+  })
   attributes?: Record<string, any>
 
   @ApiProperty({ required: false })
