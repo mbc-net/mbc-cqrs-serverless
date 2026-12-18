@@ -2,7 +2,7 @@
 
 The workspace moves Nest Common, Core, Platform Express and Testing to 11.2.14, with Swagger 11.4.8. The Nest 11 floor includes the fix for [CVE-2026-35515](https://github.com/advisories/GHSA-36xv-jgw5-4q75). The workspace keeps Node.js 22 and 24.
 
-Express 5 uses the simple query parser by default. Core explicitly configures the extended parser to preserve nested and array query parameters. Swagger 11 requires the open-ended master attributes schema to declare its optional property and additional properties separately. Serverless Express 4.17.0 failed the existing Lambda missing-route fixture with `ee.on is not a function`. The fixture passes with 4.15.0, so the core manifest pins that version during the migration. Serverless Express 5 officially targets Node.js 24 and later. [NestJS migration guide](https://docs.nestjs.com/v11/migration-guide) · [Serverless Express migration guide](https://github.com/CodeGenieApp/serverless-express/blob/mainline/UPGRADE.md)
+Express 5 uses the simple query parser by default. Core explicitly configures the extended parser to preserve nested and array query parameters. Swagger 11 requires the open-ended master attributes schema to declare its optional property and additional properties separately. Core pins Serverless Express 4.17.0 because 4.15.0 passes the raw request buffer through Express 5 without parsing it. The adapter regression verifies JSON POST and missing-route responses through the Nest application. Serverless Express 5 officially targets Node.js 24 and later. [NestJS migration guide](https://docs.nestjs.com/v11/migration-guide) · [Serverless Express migration guide](https://github.com/CodeGenieApp/serverless-express/blob/mainline/UPGRADE.md)
 
 ## Verification
 
