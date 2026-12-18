@@ -108,11 +108,15 @@ async function graph(...values: [unknown?, boolean?]) {
 }
 
 describe('alarm app-owned DI topic policy and final SNS wire', () => {
-  beforeEach(() =>
+  beforeEach(() => {
+    const environment = { ...process.env }
+    delete environment.SNS_ALARM_TOPIC_ARN
+    delete environment.SNS_TOPIC_ARN
+    jest.replaceProperty(process, 'env', environment)
     jest
       .spyOn(ConfigModule, 'forRoot')
-      .mockReturnValue({ module: ConfigModule } as any),
-  )
+      .mockReturnValue({ module: ConfigModule } as any)
+  })
   afterEach(() => jest.restoreAllMocks())
   it.each([
     undefined,

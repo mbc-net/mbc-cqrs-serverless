@@ -48,7 +48,7 @@
     "@golevelup/ts-jest": "^0.6.1",
     "@mbc-cqrs-serverless/cli": "",
     "@nestjs/cli": "^11.0.11",
-    "@nestjs/common": "^10.3.0",
+    "@nestjs/common": "10.4.16",
     "@nestjs/core": "^10.3.0",
     "@nestjs/schematics": "^10.0.3",
     "@nestjs/swagger": "^7.1.17",
@@ -142,7 +142,19 @@
     "shell-quote": "^1.8.4",
     "uuid": "^11.1.1",
     "@aws-sdk/core": {
-      "fast-xml-parser": "^5.7.3"
+      "fast-xml-parser": "5.12.1"
+    },
+    "jsonpath": {
+      "underscore": "1.13.8"
+    },
+    "mailparser": {
+      "linkify-it@5": "5.0.4"
+    },
+    "@aws-sdk/xml-builder": {
+      "fast-xml-parser": "5.12.1"
+    },
+    "@serverless/platform-client": {
+      "adm-zip@0.5": "0.6.1"
     }
   },
   "engines": {
