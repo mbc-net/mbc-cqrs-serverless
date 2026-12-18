@@ -91,27 +91,24 @@ try {
   } = require('../packages/cli/dist/actions/template-nest-dependencies')
   const cliName = '@mbc-cqrs-serverless/cli'
   const sequenceName = '@mbc-cqrs-serverless/sequence'
-  const names = [core.name, cliName, sequenceName]
-  const packed = JSON.parse(
-    execFileSync(
+  const artifacts = {}
+  // Capture only the filename rather than the full JSON inventory of each tarball.
+  for (const name of [core.name, cliName, sequenceName]) {
+    const filename = execFileSync(
       'npm',
       [
         'pack',
-        '--json',
+        '--silent',
         '--ignore-scripts',
         '--pack-destination',
         fixture,
-        ...names.flatMap((name) => ['--workspace', name]),
+        '--workspace',
+        name,
       ],
       { cwd: root, encoding: 'utf8', timeout: 90_000 },
-    ),
-  )
-  const artifacts = Object.fromEntries(
-    packed.map(({ name, filename }) => [
-      name,
-      `file:${join(fixture, filename)}`,
-    ]),
-  )
+    ).trim()
+    artifacts[name] = `file:${join(fixture, filename)}`
+  }
   manifest.dependencies[core.name] = artifacts[core.name]
   manifest.devDependencies[cliName] = artifacts[cliName]
   alignTemplateNestDependencies(
