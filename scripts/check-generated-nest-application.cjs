@@ -1,3 +1,4 @@
+const assert = require('node:assert/strict')
 const { execFileSync } = require('node:child_process')
 const {
   copyFileSync,
@@ -7,6 +8,7 @@ const {
   rmSync,
   writeFileSync,
 } = require('node:fs')
+const { createRequire } = require('node:module')
 const { tmpdir } = require('node:os')
 const { dirname, join, relative, resolve } = require('node:path')
 
@@ -33,7 +35,22 @@ function copyTracked(source, target) {
   }
 }
 
+function verifyNestCore(directory) {
+  const appRequire = createRequire(join(directory, 'package.json'))
+  const coreRequire = createRequire(
+    appRequire.resolve('@mbc-cqrs-serverless/core'),
+  )
+  const { version } = coreRequire('@nestjs/core/package.json')
+  assert.match(version, /^11\./)
+  assert.equal(
+    coreRequire.resolve('@nestjs/core'),
+    appRequire.resolve('@nestjs/core'),
+  )
+  return version
+}
+
 function verifyLambda(directory) {
+  verifyNestCore(directory)
   run(
     process.execPath,
     [
@@ -41,10 +58,6 @@ function verifyLambda(directory) {
       '-e',
       `
     const assert = require('node:assert/strict')
-    const { createRequire } = require('node:module')
-    const coreRequire = createRequire(require.resolve('@mbc-cqrs-serverless/core'))
-    assert.ok(coreRequire('@nestjs/core/package.json').version.startsWith('11.'))
-    assert.equal(coreRequire.resolve('@nestjs/core'), require.resolve('@nestjs/core'))
     const { handler } = require('./dist/main')
     const path = '/missing'
     const event = {
@@ -127,6 +140,17 @@ try {
     app,
   )
   verifyLambda(app)
+  console.log('Checking the generated application with production dependencies')
+  run(
+    'npm',
+    ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund'],
+    app,
+  )
+  console.log(
+    `Generated application resolves @nestjs/core@${verifyNestCore(app)}`,
+  )
+  run('npm', ['audit', '--omit=dev', '--audit-level=high'], app)
+
   for (const example of ['master', 'seq']) {
     const directory = join(fixture, example)
     copyTracked(`examples/${example}`, directory)

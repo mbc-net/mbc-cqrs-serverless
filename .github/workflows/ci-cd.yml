@@ -107,7 +107,7 @@ jobs:
       - name: Build packages
         run: npm run build
 
-      - name: Verify generated Nest application with local packages
+      - name: Verify generated Nest application and audit production dependencies
         if: matrix.node-version == '22.x'
         run: node scripts/check-generated-nest-application.cjs
 
