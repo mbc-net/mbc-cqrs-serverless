@@ -103,7 +103,8 @@
     "tsconfig-paths": "4.2.0",
     "typescript": "^5.3.3",
     "ulid": "^2.3.0",
-    "webpack": "^5.105.0"
+    "webpack": "^5.105.0",
+    "simple-git": "file:vendor/serverless-dashboard-simple-git"
   },
   "optionalDependencies": {
     "@aws-sdk/client-dynamodb": "^3.981.0",
@@ -155,6 +156,9 @@
     },
     "@serverless/platform-client": {
       "adm-zip@0.5": "0.6.1"
+    },
+    "@serverless/dashboard-plugin": {
+      "simple-git": "$simple-git"
     }
   },
   "engines": {

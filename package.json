@@ -85,7 +85,8 @@
     "tsconfig-paths": "4.2.0",
     "typescript": "^5.3.3",
     "husky": "^9.0.0",
-    "lint-staged": "^15.0.0"
+    "lint-staged": "^15.0.0",
+    "simple-git": "file:packages/cli/templates/vendor/serverless-dashboard-simple-git"
   },
   "lint-staged": {
     "*.ts": [
@@ -185,6 +186,9 @@
     },
     "lerna": {
       "pacote@21": "21.5.3"
+    },
+    "@serverless/dashboard-plugin": {
+      "simple-git": "$simple-git"
     }
   },
   "dependencies": {

@@ -48,6 +48,7 @@ jobs:
           node scripts/check-mcp-schema-references.cjs
           node scripts/check-offline-scheduler-dependencies.cjs
           node scripts/check-serverless-http-dependencies.cjs
+          node scripts/check-serverless-dashboard-git.cjs
           node scripts/check-offline-websocket-dependencies.cjs
           node scripts/check-ip-address-dependencies.cjs
           node scripts/check-eslint-glob-dependencies.cjs
@@ -88,11 +89,13 @@ jobs:
           template_dir=$(mktemp -d)
           trap 'rm -rf "$template_dir"' EXIT
           cp packages/cli/templates/package.json packages/cli/templates/package-lock.json "$template_dir/"
+          cp -R packages/cli/templates/vendor "$template_dir/"
           npm ci --prefix "$template_dir" --ignore-scripts --no-audit --no-fund
           node scripts/check-offline-websocket-dependencies.cjs "$template_dir" package.json
           node scripts/check-template-process-dependencies.cjs "$template_dir"
           node scripts/check-offline-scheduler-dependencies.cjs "$template_dir" package.json
           node scripts/check-serverless-http-dependencies.cjs "$template_dir" package.json
+          node scripts/check-serverless-dashboard-git.cjs "$template_dir" package.json
           node scripts/check-nest-minifier-dependencies.cjs "$template_dir"
           node scripts/check-jest-babel-dependencies.cjs "$template_dir"
           node scripts/check-nest-http-dependencies.cjs "$template_dir"
