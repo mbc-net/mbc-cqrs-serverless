@@ -46,16 +46,16 @@ describe('Package Version Contracts', () => {
   })
 
   describe('NestJS', () => {
-    it('should use NestJS v10.x for @nestjs/common', () => {
+    it('should use NestJS v11.x for @nestjs/common', () => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const pkg = require('@nestjs/common/package.json')
-      expect(pkg.version).toMatch(/^10\./)
+      expect(pkg.version).toMatch(/^11\./)
     })
 
-    it('should use NestJS v10.x for @nestjs/core', () => {
+    it('should use NestJS v11.x for @nestjs/core', () => {
       // eslint-disable-next-line @typescript-eslint/no-require-imports
       const pkg = require('@nestjs/core/package.json')
-      expect(pkg.version).toMatch(/^10\./)
+      expect(pkg.version).toMatch(/^11\./)
     })
   })
 

@@ -27,6 +27,7 @@ function fakeApp() {
         : token === HttpAdapterHost
           ? { httpAdapter: { getInstance: () => ({}) } }
           : new Reflector(),
+    set: jest.fn(),
     use: jest.fn(),
     useGlobalPipes: jest.fn(),
     useGlobalInterceptors: jest.fn(),

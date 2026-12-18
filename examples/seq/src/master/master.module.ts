@@ -12,7 +12,7 @@ import { MasterService } from './master.service'
       tableName: 'master',
       dataSyncHandlers: [MasterDataSyncRdsHandler],
     }),
-    SequencesModule,
+    SequencesModule.register({}),
   ],
   controllers: [MasterController],
   providers: [MasterService],

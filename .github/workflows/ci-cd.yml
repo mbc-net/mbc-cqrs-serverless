@@ -52,6 +52,7 @@ jobs:
           node scripts/check-ip-address-dependencies.cjs
           node scripts/check-eslint-glob-dependencies.cjs
           node scripts/check-nest-file-type-dependencies.cjs
+          node scripts/check-nest-http-dependencies.cjs packages/core
           node scripts/check-offline-email-dependencies.cjs
           node scripts/check-sigstore-dependencies.cjs
           node scripts/check-aws-xml-dependencies.cjs
@@ -102,6 +103,10 @@ jobs:
 
       - name: Build packages
         run: npm run build
+
+      - name: Verify generated Nest application with local packages
+        if: matrix.node-version == '22.x'
+        run: node scripts/check-generated-nest-application.cjs
 
       - name: Check code formatting
         run: npm run format:check

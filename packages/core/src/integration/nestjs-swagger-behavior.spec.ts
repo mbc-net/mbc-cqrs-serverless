@@ -27,7 +27,12 @@ import {
   PartialType,
   IntersectionType,
 } from '@nestjs/swagger'
-import { DECORATORS } from '@nestjs/swagger/dist/constants'
+import { createRequire } from 'node:module'
+
+const swaggerRequire = createRequire(
+  require.resolve('@nestjs/swagger/package.json'),
+)
+const { DECORATORS } = swaggerRequire('./dist/constants.js')
 
 describe('@nestjs/swagger Behavioral Tests', () => {
   describe('Module exports', () => {

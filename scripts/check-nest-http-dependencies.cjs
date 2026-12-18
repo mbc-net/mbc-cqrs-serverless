@@ -41,6 +41,10 @@ async function main() {
       return { count }
     }
 
+    filters(query) {
+      return query
+    }
+
     upload(file) {
       return { name: file.originalname, text: file.buffer.toString('utf8') }
     }
@@ -51,6 +55,12 @@ async function main() {
     controller,
     'read',
     Object.getOwnPropertyDescriptor(controller, 'read'),
+  )
+  Query()(controller, 'filters', 0)
+  Get('filters')(
+    controller,
+    'filters',
+    Object.getOwnPropertyDescriptor(controller, 'filters'),
   )
   const upload = Object.getOwnPropertyDescriptor(controller, 'upload')
   UploadedFile()(controller, 'upload', 0)
@@ -65,6 +75,7 @@ async function main() {
     abortOnError: false,
   })
   try {
+    app.set('query parser', 'extended')
     await app.listen(0, '127.0.0.1')
     const base = await app.getUrl()
     const get = (count) =>
@@ -77,6 +88,15 @@ async function main() {
     const invalid = await get('not-an-integer')
     assert.equal(invalid.status, 400)
     assert.equal((await invalid.json()).statusCode, 400)
+    const filters = await fetch(
+      `${base}/fixture/filters?filter[name]=sample&ids[]=1&ids[]=2`,
+      { signal: AbortSignal.timeout(5000) },
+    )
+    assert.equal(filters.status, 200)
+    assert.deepEqual(await filters.json(), {
+      filter: { name: 'sample' },
+      ids: ['1', '2'],
+    })
 
     const form = new FormData()
     form.append('sample', new Blob(['upload fixture']), 'sample.txt')
