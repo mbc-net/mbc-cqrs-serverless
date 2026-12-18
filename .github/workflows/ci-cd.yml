@@ -37,6 +37,24 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
+      - name: Check workspace dependency behavior
+        run: |
+          node scripts/check-workspace-semver-consumers.cjs
+          node scripts/check-workspace-handlebars-consumers.cjs
+          node scripts/check-step-functions-definition.cjs
+          node scripts/check-mcp-schema-references.cjs
+
+      - name: Check simulator dependency behavior
+        run: |
+          for root in packages/cli/templates packages/core/test; do
+            appsync="$root/infra-local/appsync-simulator"
+            cognito="$root/infra-local/cognito-local"
+            npm ci --prefix "$appsync" --ignore-scripts --no-audit --no-fund
+            node scripts/check-appsync-simulator-dependencies.cjs "$appsync"
+            npm ci --prefix "$cognito" --ignore-scripts --no-audit --no-fund
+            node scripts/check-cognito-local-dependencies.cjs "$cognito"
+          done
+
       - name: Build packages
         run: npm run build
 

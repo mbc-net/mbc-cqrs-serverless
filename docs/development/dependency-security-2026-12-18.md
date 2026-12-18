@@ -87,6 +87,8 @@ The MCP SDK's default JSON Schema validator uses Ajv, which delegates URI handli
 
 ## Additional integration verification
 
+The CI/CD Unit Test job runs all six dependency check scripts as required steps on Node.js 22 and 24. It installs the four simulator projects from their own lockfiles before running their checks.
+
 The simulator smoke tests passed on Node.js 22 as well as Node.js 24. In the isolated root checkout after the final fast-uri update, the pinned DynamoDB Local distribution used by CI supported the core and task native E2E suites. All 45 tests passed. The legacy Serverless E2E recipe uses fixed port 3000, which was already bound by an existing Docker workload.
 
 ## Pending work
