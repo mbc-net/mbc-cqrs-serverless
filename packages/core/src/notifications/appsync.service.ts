@@ -1,11 +1,12 @@
 import { Sha256 } from '@aws-crypto/sha256-js'
 import { defaultProvider } from '@aws-sdk/credential-provider-node'
 import { SignatureV4 } from '@aws-sdk/signature-v4'
-import { Logger } from '@nestjs/common'
+import { Logger, Optional } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import fetch, { Response } from 'node-fetch'
 
 import { NotificationTransport } from '../decorators'
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 import { INotification } from '../interfaces'
 import { NotificationTransports } from './enums'
 import { INotificationTransport } from './interfaces'
@@ -33,7 +34,10 @@ export class AppSyncService implements INotificationTransport {
   private readonly region: string
   private readonly signer: SignatureV4
 
-  constructor(private readonly config: ConfigService) {
+  constructor(
+    private readonly config: ConfigService,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
+  ) {
     this.endpoint = config.get<string>('APPSYNC_ENDPOINT') ?? ''
     this.apiKey = config.get<string>('APPSYNC_API_KEY') ?? ''
     this.region = 'ap-northeast-1'
@@ -51,7 +55,15 @@ export class AppSyncService implements INotificationTransport {
 
   async sendMessage(notification: INotification): Promise<void> {
     if (!this.endpoint?.trim() || !this.hostname) {
-      this.logger.warn('APPSYNC_ENDPOINT is not set, skipping.')
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('warn', {
+          component: 'notification',
+          operation: 'notify',
+          outcome: 'skipped',
+        })
+      } else {
+        this.logger.warn('APPSYNC_ENDPOINT is not set, skipping.')
+      }
       return
     }
 
@@ -95,7 +107,15 @@ export class AppSyncService implements INotificationTransport {
       })
     }
     const data = await res.json()
-    this.logger.debug('appsync send message successfully:: ', data)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'notification',
+        operation: 'notify',
+        outcome: 'completed',
+      })
+    } else {
+      this.logger.debug('appsync send message successfully:: ', data)
+    }
 
     return data
   }

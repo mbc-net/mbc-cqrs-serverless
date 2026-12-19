@@ -55,11 +55,11 @@
     "@aws-sdk/util-dynamodb": "^3.360.0",
     "@golevelup/ts-jest": "^0.5.5",
     "@nestjs/cli": "^11.0.12",
-    "@nestjs/schematics": "^10.0.3",
-    "@nestjs/testing": "^10.3.0",
+    "@nestjs/schematics": "^11.1.0",
+    "@nestjs/testing": "^11.2.14",
     "@smithy/util-stream": "^3.1.6",
     "@types/aws-lambda": "^8.10.130",
-    "@types/express": "^4.17.21",
+    "@types/express": "^5.0.6",
     "@types/jest": "^29.5.11",
     "@types/node": "^20.10.5",
     "@types/node-fetch": "^2.6.9",
@@ -85,7 +85,8 @@
     "tsconfig-paths": "4.2.0",
     "typescript": "^5.3.3",
     "husky": "^9.0.0",
-    "lint-staged": "^15.0.0"
+    "lint-staged": "^15.0.0",
+    "simple-git": "file:packages/cli/templates/vendor/serverless-dashboard-simple-git"
   },
   "lint-staged": {
     "*.ts": [
@@ -140,12 +141,15 @@
     ]
   },
   "overrides": {
+    "@modelcontextprotocol/sdk": {
+      "@hono/node-server": "2.1.13"
+    },
     "xml2js": "^0.6.2",
     "trim-newlines": "^3.0.1",
     "jsonwebtoken": "^9.0.2",
     "lodash": "^4.18.0",
     "js-yaml": "4.3.2",
-    "fast-uri": "3.1.8",
+    "fast-uri": "3.1.9",
     "brace-expansion@2": "5.0.12",
     "tmp": "^0.2.6",
     "webpack": "^5.105.0",
@@ -162,7 +166,33 @@
     },
     "proxy-addr": "^2.0.8",
     "body-parser@1": "^1.20.9",
-    "body-parser@2": "^2.4.0"
+    "body-parser@2": "^2.4.0",
+    "semver@5": "5.7.3",
+    "semver@6": "6.3.2",
+    "semver@7": "7.8.6",
+    "nx": {
+      "smol-toml": "1.9.1"
+    },
+    "axios@1": "1.22.0",
+    "brace-expansion@5": "5.0.12",
+    "jsonpath": {
+      "underscore": "1.13.8"
+    },
+    "mailparser": {
+      "linkify-it@5": "5.0.4"
+    },
+    "@aws-sdk/xml-builder": {
+      "fast-xml-parser": "5.12.1"
+    },
+    "@serverless/platform-client": {
+      "adm-zip@0.5": "0.6.1"
+    },
+    "lerna": {
+      "pacote@21": "21.5.3"
+    },
+    "@serverless/dashboard-plugin": {
+      "simple-git": "$simple-git"
+    }
   },
   "dependencies": {
     "jszip": "^3.10.1"

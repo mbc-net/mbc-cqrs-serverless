@@ -1,10 +1,15 @@
-import { ConditionCheck } from '@aws-sdk/client-dynamodb'
+import {
+  ConditionalCheckFailedException,
+  ConditionCheck,
+} from '@aws-sdk/client-dynamodb'
 import {
   BadRequestException,
   Inject,
   Injectable,
   Logger,
   OnModuleInit,
+  Optional,
+  ServiceUnavailableException,
   Type,
 } from '@nestjs/common'
 import { ModuleRef } from '@nestjs/core'
@@ -14,7 +19,13 @@ import { VER_SEPARATOR, VERSION_FIRST, VERSION_LATEST } from '../constants'
 import { getUserContext } from '../context/user'
 import { DynamoDbService } from '../data-store/dynamodb.service'
 import { SessionService } from '../data-store/session.service'
+import { validateStrictInlineOptions } from '../data-store/strict-inline-options'
 import { DATA_SYNC_HANDLER_METADATA } from '../decorators'
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
+import {
+  CommandAdmissionContentionException,
+  CommandAdmissionRejectedException,
+} from '../exceptions'
 import { mergeDeep, pickKeys } from '../helpers'
 import {
   addSortKeyVersion,
@@ -36,6 +47,7 @@ import { IDataSyncHandler } from '../interfaces/data-sync-handler.interface'
 import { SnsService } from '../queue/sns.service'
 import { ExplorerService } from '../services'
 import { MODULE_OPTIONS_TOKEN } from './command.module-definition'
+import { COMMAND_ADMISSION_SOURCE } from './command-admission-source'
 import { DataService } from './data.service'
 import { TableType } from './enums'
 import { CommandSyncMode } from './enums/command-sync-mode.enum'
@@ -44,16 +56,78 @@ import { DataSyncDdsHandler } from './handlers/data-sync-dds.handler'
 import { HistoryService } from './history.service'
 import { TtlService } from './ttl.service'
 
+class StrictInlineCommandRejected extends BadRequestException {
+  constructor() {
+    super('Invalid strict inline command request')
+  }
+}
+
+const DYNAMODB_PARTITION_KEY_BYTES = 2048
+const DYNAMODB_SORT_KEY_BYTES = 1024
+
 const TABLE_NAME = Symbol('command')
+
+/**
+ * The class name from the prototype chain only: an error's own properties can
+ * carry caller data, so its own `constructor` is never read. Accessors are not
+ * invoked, and any failure yields a fixed name so the original error survives.
+ */
+function errorClassName(error: unknown): string {
+  try {
+    if (!(error instanceof Error)) return 'NonError'
+    const proto = Object.getPrototypeOf(error)
+    const ctor = proto
+      ? Object.getOwnPropertyDescriptor(proto, 'constructor')?.value
+      : undefined
+    const name =
+      typeof ctor === 'function'
+        ? Object.getOwnPropertyDescriptor(ctor, 'name')?.value
+        : undefined
+    return typeof name === 'string' && /^[A-Za-z_$][\w$]{0,63}$/.test(name)
+      ? name
+      : 'Error'
+  } catch {
+    return 'Error'
+  }
+}
+
+/**
+ * Classifies a strict admission hook error once. The four kinds whose status
+ * strict publication keeps are rebuilt by the framework, so later handling
+ * never inspects the hook's own value; anything else, including a value whose
+ * classification throws, returns undefined and becomes the generic 503.
+ * Keep this list in step with the publishAsync catch.
+ */
+function rebuildStrictHookError(error: unknown): Error | undefined {
+  try {
+    if (error instanceof CommandAdmissionRejectedException)
+      return new CommandAdmissionRejectedException()
+    if (error instanceof CommandAdmissionContentionException)
+      return new CommandAdmissionContentionException()
+    if (error instanceof BadRequestException) return new BadRequestException()
+    if (error instanceof ConditionalCheckFailedException)
+      return new ConditionalCheckFailedException({
+        message: 'The conditional request failed',
+        $metadata: {},
+      })
+  } catch {
+    // Unclassifiable: treated as generic below.
+  }
+  return undefined
+}
+
 const DATA_SYNC_HANDLER = Symbol(DATA_SYNC_HANDLER_METADATA)
 
 export type DataSyncHandlerType = Type<IDataSyncHandler>
 
 @Injectable()
 export class CommandService implements OnModuleInit, ICommandService {
+  private readonly strictInline: boolean
   private logger: Logger
   private [TABLE_NAME]: string
   private [DATA_SYNC_HANDLER]: IDataSyncHandler[] = []
+  // Only on a named strict publication writer: null until bootstrap binds it.
+  private readonly [COMMAND_ADMISSION_SOURCE]?: CommandService | null
 
   constructor(
     @Inject(MODULE_OPTIONS_TOKEN)
@@ -67,19 +141,38 @@ export class CommandService implements OnModuleInit, ICommandService {
     private readonly ttlService: TtlService,
     private readonly historyService: HistoryService,
     private readonly sessionService: SessionService,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
   ) {
+    validateStrictInlineOptions(this.options.safety)
+    this.strictInline = this.options.safety !== undefined
+    if (this.strictInline && this.dynamoDbService.isStrictInline !== true) {
+      throw new Error('Strict inline transport is required')
+    }
     this.tableName = this.dynamoDbService.getTableName(
       this.options.tableName,
       TableType.COMMAND,
     )
-    this.logger = new Logger(`${CommandService.name}:${this.tableName}`)
+    this.logger = new Logger(
+      this.strictInline
+        ? 'CommandService:strict-inline'
+        : `${CommandService.name}:${this.tableName}`,
+    )
   }
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   publishItem(key: DetailKey): Promise<any | null> {
     throw new Error('Method not implemented.')
   }
 
+  private requireLegacyMethod(): void {
+    if (this.strictInline)
+      throw new BadRequestException(
+        'Method is not supported by strict inline profile',
+      )
+  }
+
   onModuleInit() {
+    if (this.strictInline) return
+
     // Detect how many CommandModule instances own this table's
     // `<tableName>_CommandEventHandler` alias. The Step Functions data-sync
     // pipeline resolves the alias non-strictly, so a duplicate can shadow one
@@ -93,14 +186,22 @@ export class CommandService implements OnModuleInit, ICommandService {
         // MasterModule + SettingModule deployments that already share a table.
         // Set `registerEventHandlerAlias: false` on the non-owning module for
         // deterministic single-owner behavior.
-        this.logger.warn(
-          `[${this.options.tableName}] ${aliasCount} CommandModule registrations own the ` +
-            `'${this.options.tableName}_CommandEventHandler' alias. The Step Functions data-sync ` +
-            `pipeline resolves it non-strictly, so which module's data-sync handlers run is ` +
-            `import-order dependent. When MasterModule and ui-setting's SettingModule share this ` +
-            `table, set 'registerEventHandlerAlias: false' on SettingModule so MasterModule owns ` +
-            `the alias.`,
-        )
+        if (this.diagnosticLog?.enabled === true) {
+          this.diagnosticLog.emit('warn', {
+            component: 'command',
+            operation: 'initialize',
+            outcome: 'unknown',
+          })
+        } else {
+          this.logger.warn(
+            `[${this.options.tableName}] ${aliasCount} CommandModule registrations own the ` +
+              `'${this.options.tableName}_CommandEventHandler' alias. The Step Functions data-sync ` +
+              `pipeline resolves it non-strictly, so which module's data-sync handlers run is ` +
+              `import-order dependent. When MasterModule and ui-setting's SettingModule share this ` +
+              `table, set 'registerEventHandlerAlias: false' on SettingModule so MasterModule owns ` +
+              `the alias.`,
+          )
+        }
       }
       // This module deferred the alias but no other module owns it — the Step
       // Functions data-sync pipeline would fail at runtime on the first async
@@ -130,7 +231,15 @@ export class CommandService implements OnModuleInit, ICommandService {
           .filter((handler) => !!handler),
       )
     }
-    this.logger.debug('find data sync handlers from decorator')
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'command',
+        operation: 'initialize',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('find data sync handlers from decorator')
+    }
     const { dataSyncHandlers } = this.explorerService.exploreDataSyncHandlers(
       this.options.tableName,
     )
@@ -153,12 +262,20 @@ export class CommandService implements OnModuleInit, ICommandService {
       }
     }
     if (dupNames.length > 0) {
-      this.logger.warn(
-        `[${this.options.tableName}] Duplicate DataSyncHandler instances detected ` +
-          `(${allHandlers.length} registered, ${seen.size} unique, ` +
-          `duplicates: ${[...new Set(dupNames)].join(', ')}). ` +
-          `Each @DataSyncHandler class must be registered as a provider in exactly one module.`,
-      )
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('warn', {
+          component: 'command',
+          operation: 'initialize',
+          outcome: 'unknown',
+        })
+      } else {
+        this.logger.warn(
+          `[${this.options.tableName}] Duplicate DataSyncHandler instances detected ` +
+            `(${allHandlers.length} registered, ${seen.size} unique, ` +
+            `duplicates: ${[...new Set(dupNames)].join(', ')}). ` +
+            `Each @DataSyncHandler class must be registered as a provider in exactly one module.`,
+        )
+      }
     }
     this[DATA_SYNC_HANDLER] = [...seen.values()]
   }
@@ -188,6 +305,7 @@ export class CommandService implements OnModuleInit, ICommandService {
     input: CommandPartialInputModel,
     options: ICommandOptions,
   ): Promise<CommandModel | null> {
+    this.requireLegacyMethod()
     const item: CommandModel = await this.dataService.getItem({
       pk: input.pk,
       sk: input.sk,
@@ -203,7 +321,15 @@ export class CommandService implements OnModuleInit, ICommandService {
     }
     const fullInput = mergeDeep({}, item, input, { version: item.version })
 
-    this.logger.debug('publishPartialUpdateSync::', fullInput)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'command',
+        operation: 'publish',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('publishPartialUpdateSync::', fullInput)
+    }
     return await this.publishSync(fullInput, options)
   }
 
@@ -211,6 +337,7 @@ export class CommandService implements OnModuleInit, ICommandService {
     input: CommandPartialInputModel,
     options: ICommandOptions,
   ): Promise<CommandModel | null> {
+    this.requireLegacyMethod()
     let item: CommandModel
     if (input.version > VERSION_FIRST) {
       item = await this.getItem({
@@ -233,11 +360,34 @@ export class CommandService implements OnModuleInit, ICommandService {
 
     delete fullInput['syncMode']
 
-    this.logger.debug('publishPartialUpdate::', fullInput)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'command',
+        operation: 'publish',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('publishPartialUpdate::', fullInput)
+    }
     return await this.publishAsync(fullInput, options)
   }
 
-  /** Override in a server-owned subclass to fence initial command acceptance. */
+  /**
+   * Override in a server-owned subclass to fence initial command acceptance.
+   *
+   * A named strict publication writer (`strictPublication`) calls the hook of
+   * the module's resolved `CommandService`, so a subclass registered as that
+   * module's `CommandService` also fences `StrictPublicationPort.publishAsync`.
+   * Register such a subclass as a singleton. It may inject the publication
+   * port, which accepts calls once its registration guard has run during
+   * application bootstrap. On a
+   * strict inline writer a hook error is classified like other publication
+   * errors: `BadRequestException` is 400, `CommandAdmissionRejectedException`
+   * and `ConditionalCheckFailedException` 409,
+   * `CommandAdmissionContentionException` keeps its status, and any other error
+   * becomes a generic 503 that is logged without its message. Nothing is
+   * written.
+   */
   protected async getCommandAdmissionConditions(
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     command: Readonly<CommandModel>,
@@ -247,14 +397,76 @@ export class CommandService implements OnModuleInit, ICommandService {
     return []
   }
 
+  /**
+   * Strict publication reports an untyped hook error as a bare 503. Record that
+   * it came from the hook, without its message, keys or stack.
+   */
+  private reportStrictAdmissionFailure(error: unknown): void {
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('warn', {
+        component: 'command',
+        operation: 'validate',
+        outcome: 'failed',
+        errorCategory: 'unexpected',
+      })
+      return
+    }
+    // One string: a second string argument would become the logger context.
+    this.logger.warn(
+      `strict_inline_admission_hook_failed errorClass=${errorClassName(error)}`,
+    )
+  }
+
+  /**
+   * A strict read reports any store failure as a bare 503. Record that it
+   * failed, without its message, keys or stack. The strict store has already
+   * replaced the native error, so the class only tells a rejected stored item
+   * (`StrictInlineDataRejected`) from an unavailable store
+   * (`ServiceUnavailableException`); the native cause is not recoverable here.
+   */
+  private reportStrictReadFailure(error: unknown): void {
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('warn', {
+        component: 'command',
+        operation: 'read',
+        outcome: 'failed',
+        errorCategory: 'unexpected',
+      })
+      return
+    }
+    // One string: a second string argument would become the logger context.
+    this.logger.warn(
+      `strict_inline_read_failed errorClass=${errorClassName(error)}`,
+    )
+  }
+
   private async persistInitialCommand(
     command: CommandModel,
     options: ICommandOptions,
   ): Promise<void> {
-    const conditions = await this.getCommandAdmissionConditions(
-      command,
-      options,
-    )
+    let conditions: ConditionCheck[]
+    try {
+      const bound = this[COMMAND_ADMISSION_SOURCE]
+      // Fail closed: an unbound strict writer must not fall back to the base hook.
+      if (bound === null) throw new Error('Command admission source is unbound')
+      const source = bound ?? this
+      conditions = await source.getCommandAdmissionConditions(command, options)
+    } catch (error) {
+      if (this.strictInline) {
+        // The hook's value is classified here only, then replaced.
+        const rebuilt = rebuildStrictHookError(error)
+        if (rebuilt) throw rebuilt
+        try {
+          this.reportStrictAdmissionFailure(error)
+        } catch {
+          // The generic 503 below is returned either way.
+        }
+        throw new ServiceUnavailableException(
+          'Strict inline publication is unavailable',
+        )
+      }
+      throw error
+    }
     await this.dynamoDbService.putItemWithConditions(
       this.tableName,
       command,
@@ -267,6 +479,7 @@ export class CommandService implements OnModuleInit, ICommandService {
     input: CommandInputModel,
     options: ICommandOptions,
   ): Promise<CommandModel | null> {
+    this.requireLegacyMethod()
     const item = await this.dataService.getItem({ pk: input.pk, sk: input.sk })
 
     let inputVersion = input.version ?? VERSION_FIRST
@@ -280,7 +493,15 @@ export class CommandService implements OnModuleInit, ICommandService {
     }
 
     if (item && this.isNotCommandDirty(item, input)) {
-      this.logger.debug('publishSync:: command is not dirty, skipping update')
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('debug', {
+          component: 'command',
+          operation: 'publish',
+          outcome: 'started',
+        })
+      } else {
+        this.logger.debug('publishSync:: command is not dirty, skipping update')
+      }
       return null
     }
 
@@ -311,7 +532,15 @@ export class CommandService implements OnModuleInit, ICommandService {
       createdIp: sourceIp,
       updatedIp: item?.updatedIp ?? sourceIp,
     }
-    this.logger.debug('publishSync::', command)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'command',
+        operation: 'publish',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('publishSync::', command)
+    }
 
     // 1. Write to Command table first (Immutable Audit Log)
     await this.persistInitialCommand({ ...command, sk: versionedSk }, options)
@@ -361,16 +590,90 @@ export class CommandService implements OnModuleInit, ICommandService {
           requestId,
         )
       } catch (statusErr) {
-        this.logger.warn(
-          `[publishSync] Failed to mark command as FAILED (pk=${command.pk}, sk=${versionedSk}): ` +
-            `${statusErr instanceof Error ? statusErr.message : statusErr}`,
-        )
+        if (this.diagnosticLog?.enabled === true) {
+          this.diagnosticLog.emit('warn', {
+            component: 'command',
+            operation: 'publish',
+            outcome: 'unknown',
+          })
+        } else {
+          this.logger.warn(
+            `[publishSync] Failed to mark command as FAILED (pk=${command.pk}, sk=${versionedSk}): ` +
+              `${statusErr instanceof Error ? statusErr.message : statusErr}`,
+          )
+        }
       }
       throw error
     }
   }
 
   async publishAsync(
+    input: CommandInputModel,
+    options: ICommandOptions,
+  ): Promise<CommandModel | null> {
+    try {
+      if (this.strictInline) {
+        const version = Object.getOwnPropertyDescriptor(input, 'version')?.value
+        const sk = Object.getOwnPropertyDescriptor(input, 'sk')?.value
+        const pk = Object.getOwnPropertyDescriptor(input, 'pk')?.value
+        if (
+          !Number.isSafeInteger(version) ||
+          version < 0 ||
+          version >= Number.MAX_SAFE_INTEGER ||
+          typeof sk !== 'string' ||
+          sk === '' ||
+          sk.includes(VER_SEPARATOR) ||
+          typeof pk !== 'string' ||
+          pk === '' ||
+          // DynamoDB key limits, checked on the persisted (versioned) form so
+          // an oversized key is a 400 instead of a transport-level 503.
+          Buffer.byteLength(pk, 'utf8') > DYNAMODB_PARTITION_KEY_BYTES ||
+          Buffer.byteLength(addSortKeyVersion(sk, version + 1), 'utf8') >
+            DYNAMODB_SORT_KEY_BYTES
+        ) {
+          throw new StrictInlineCommandRejected()
+        }
+        // Retain the validated key across the version and TTL reads.
+        const validatedInput = { ...input, pk, sk, version }
+        return await this.publishAsyncInternal(validatedInput, options)
+      }
+      return await this.publishAsyncInternal(input, options)
+    } catch (error) {
+      // Permanent request errors (including datastore size/shape rejections
+      // and an unknown input version) stay 4xx so callers do not retry them.
+      if (this.strictInline && error instanceof BadRequestException)
+        throw new StrictInlineCommandRejected()
+      if (
+        this.strictInline &&
+        error instanceof ConditionalCheckFailedException
+      ) {
+        throw new ConditionalCheckFailedException({
+          message: 'The conditional request failed',
+          $metadata: {},
+        })
+      }
+      if (
+        this.strictInline &&
+        error instanceof CommandAdmissionRejectedException
+      ) {
+        throw new CommandAdmissionRejectedException()
+      }
+      if (
+        this.strictInline &&
+        error instanceof CommandAdmissionContentionException
+      ) {
+        throw new CommandAdmissionContentionException()
+      }
+      // Keep this branch list in step with rebuildStrictHookError.
+      if (this.strictInline)
+        throw new ServiceUnavailableException(
+          'Strict inline publication is unavailable',
+        )
+      throw error
+    }
+  }
+
+  private async publishAsyncInternal(
     input: CommandInputModel,
     options: ICommandOptions,
   ): Promise<CommandModel | null> {
@@ -423,7 +726,27 @@ export class CommandService implements OnModuleInit, ICommandService {
       createdIp: sourceIp,
       updatedIp: sourceIp,
     }
-    this.logger.debug('publish::', command)
+    if (this.strictInline) {
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('debug', {
+          component: 'command',
+          operation: 'publish',
+          outcome: 'started',
+        })
+      } else {
+        this.logger.debug('strict_inline_command_publish')
+      }
+    } else {
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('debug', {
+          component: 'command',
+          operation: 'publish',
+          outcome: 'started',
+        })
+      } else {
+        this.logger.debug('publish::', command)
+      }
+    }
     await this.persistInitialCommand(command, options)
     await this.writeRywSessionIfApplicable(command, options)
     return command
@@ -462,11 +785,32 @@ export class CommandService implements OnModuleInit, ICommandService {
         command.version,
       )
     } catch (err) {
-      this.logger.warn('RYW session write failed (non-fatal)', err)
+      if (this.strictInline) {
+        if (this.diagnosticLog?.enabled === true) {
+          this.diagnosticLog.emit('warn', {
+            component: 'command',
+            operation: 'write',
+            outcome: 'unknown',
+          })
+        } else {
+          this.logger.warn('strict_inline_session_unconfirmed')
+        }
+      } else {
+        if (this.diagnosticLog?.enabled === true) {
+          this.diagnosticLog.emit('warn', {
+            component: 'command',
+            operation: 'write',
+            outcome: 'unknown',
+          })
+        } else {
+          this.logger.warn('RYW session write failed (non-fatal)', err)
+        }
+      }
     }
   }
 
   async duplicate(key: DetailKey, options: ICommandOptions) {
+    this.requireLegacyMethod()
     const item = await this.getItem(key)
     if (!item) {
       throw new BadRequestException('Invalid input key: item not found')
@@ -483,19 +827,36 @@ export class CommandService implements OnModuleInit, ICommandService {
     item.updatedIp =
       options.invokeContext?.event?.requestContext?.http?.sourceIp
 
-    this.logger.debug('duplicate::', item)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'command',
+        operation: 'publish',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('duplicate::', item)
+    }
     await this.persistInitialCommand(item, options)
 
     return item
   }
 
   async reSyncData() {
+    this.requireLegacyMethod()
     const targetSyncHandlers = this.dataSyncHandlers?.filter(
       (handler) => handler.type !== 'dynamodb',
     )
 
     if (!targetSyncHandlers?.length) {
-      this.logger.debug('no data sync handlers')
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('debug', {
+          component: 'command',
+          operation: 'write',
+          outcome: 'started',
+        })
+      } else {
+        this.logger.debug('no data sync handlers')
+      }
       return
     }
 
@@ -524,6 +885,7 @@ export class CommandService implements OnModuleInit, ICommandService {
   }
 
   async updateStatus(key: DetailKey, status: string, notifyId?: string) {
+    this.requireLegacyMethod()
     const item = await this.dynamoDbService.updateItem(this.tableName, key, {
       set: { status },
     })
@@ -554,6 +916,37 @@ export class CommandService implements OnModuleInit, ICommandService {
     key: DetailKey,
     options?: { consistentRead?: boolean },
   ): Promise<CommandModel> {
+    if (this.strictInline) {
+      let observed: DetailKey
+      try {
+        const pk = Object.getOwnPropertyDescriptor(key, 'pk')?.value
+        const sk = Object.getOwnPropertyDescriptor(key, 'sk')?.value
+        const match = typeof sk === 'string' ? /@([1-9][0-9]*)$/.exec(sk) : null
+        if (
+          typeof pk !== 'string' ||
+          !match ||
+          !Number.isSafeInteger(Number(match[1]))
+        )
+          throw new StrictInlineCommandRejected()
+        observed = { pk, sk }
+      } catch {
+        throw new StrictInlineCommandRejected()
+      }
+      try {
+        return await this.dynamoDbService.getItem(this.tableName, observed, {
+          consistentRead: true,
+        })
+      } catch (error) {
+        try {
+          this.reportStrictReadFailure(error)
+        } catch {
+          // The generic 503 below is returned either way.
+        }
+        throw new ServiceUnavailableException(
+          'Strict inline command read is unavailable',
+        )
+      }
+    }
     if (!key.sk.includes(VER_SEPARATOR)) {
       return this.getLatestItem(key, options)
     }
@@ -575,6 +968,7 @@ export class CommandService implements OnModuleInit, ICommandService {
     key: DetailKey,
     options?: { consistentRead?: boolean },
   ): Promise<CommandModel> {
+    this.requireLegacyMethod()
     const lookUpStep = 5
     const dataItem = await this.dataService.getItem(key, options)
     let ver = (dataItem?.version || 0) + lookUpStep
@@ -631,6 +1025,7 @@ export class CommandService implements OnModuleInit, ICommandService {
   }
 
   async updateTtl(key: DetailKey) {
+    this.requireLegacyMethod()
     const version = getSortKeyVersion(key.sk)
     const sk = removeSortKeyVersion(key.sk)
     if (version <= VERSION_FIRST + 1) {
@@ -654,12 +1049,37 @@ export class CommandService implements OnModuleInit, ICommandService {
 
     command.ttl = ttl
 
-    this.logger.debug('updateTtl::', command)
-    return await this.dynamoDbService.putItem(this.tableName, command)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'command',
+        operation: 'write',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('updateTtl::', command)
+    }
+    // Update only the TTL. Re-putting the whole row would re-serialize it with
+    // this graph's rules and could move inline attributes of a strict-published
+    // version to S3, which the strict reader then rejects.
+    const updated = await this.dynamoDbService.updateTtlAttribute(
+      this.tableName,
+      { pk: key.pk, sk: previousSk },
+      ttl,
+    )
+    return updated ? command : null
   }
 
   async updateTaskToken(key: DetailKey, token: string) {
-    this.logger.debug(`Saving taskToken for ${key.pk}#${key.sk}`)
+    this.requireLegacyMethod()
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'command',
+        operation: 'write',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug(`Saving taskToken for ${key.pk}#${key.sk}`)
+    }
 
     return await this.dynamoDbService.updateItem(this.tableName, key, {
       set: { taskToken: token },
@@ -667,9 +1087,18 @@ export class CommandService implements OnModuleInit, ICommandService {
   }
 
   async getNextCommand(currentKey: DetailKey): Promise<CommandModel> {
-    this.logger.debug(
-      `Getting next command for ${currentKey.pk}#${currentKey.sk}`,
-    )
+    this.requireLegacyMethod()
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'command',
+        operation: 'read',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug(
+        `Getting next command for ${currentKey.pk}#${currentKey.sk}`,
+      )
+    }
 
     const nextKey = {
       pk: currentKey.pk,

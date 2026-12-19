@@ -94,7 +94,9 @@ The registration helper appends `{ provide: CommandService, useClass:
 ConfigurationCommands }` to the **same registered `CommandModule`**. Its exports,
 options, event-handler alias, and inherited constructor dependencies remain
 intact. Registering a subclass only in an importing module would leave the
-original service inside `CommandModule`. The DI test initializes the real module
+original service inside `CommandModule`. When the same registration also sets
+`strictPublication`, its `StrictPublicationPort` uses this subclass's admission
+hook as well. The DI test initializes the real module
 and verifies that its event handler and Repository call the same subclass
 instance and that the command table is bound correctly. The Repository test
 exercises a pending-session read through `getItem`, since Repository reads and

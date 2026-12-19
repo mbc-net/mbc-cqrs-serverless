@@ -1,8 +1,10 @@
 /* eslint-disable no-console */
-import { ConsoleLogger, LogLevel } from '@nestjs/common'
+import { ConsoleLogger, ConsoleLoggerOptions, LogLevel } from '@nestjs/common'
 
 import { extractInvokeContext } from '../context'
 import { getUserContext } from '../context/user'
+import { DiagnosticLogRecord } from '../diagnostics/diagnostic-log.record'
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 import { Environment } from '../env.validation'
 import { IS_LAMBDA_RUNNING } from '../helpers'
 
@@ -15,10 +17,18 @@ export type AppLogLevel =
   | 'fatal' // Messages about serious errors that cause the application to stop functioning
 
 export class RequestLogger extends ConsoleLogger {
+  constructor(
+    context?: string,
+    options: ConsoleLoggerOptions = {},
+    private readonly diagnosticLog?: DiagnosticLogService,
+  ) {
+    super(context, options)
+  }
   private readonly isLocal: boolean =
     process.env.NODE_ENV === Environment.Local || !IS_LAMBDA_RUNNING
 
   protected printStackTrace(stack: string) {
+    if (this.diagnosticLog?.enabled === true) return
     if (this.isLocal) {
       return super.printStackTrace(stack)
     }
@@ -36,6 +46,21 @@ export class RequestLogger extends ConsoleLogger {
     logLevel?: LogLevel,
     writeStreamType?: 'stdout' | 'stderr',
   ) {
+    if (this.diagnosticLog?.enabled === true) {
+      for (const message of messages) {
+        // Any message that is not a framework record is redacted to a fixed
+        // application label; its text, error and stack are never read.
+        this.diagnosticLog.emit(
+          logLevel || 'log',
+          DiagnosticLogRecord.read(message) || {
+            component: 'application',
+            operation: 'log',
+            outcome: 'unknown',
+          },
+        )
+      }
+      return
+    }
     if (
       context === 'InstanceLoader' ||
       context == 'RoutesResolver' ||
@@ -59,6 +84,7 @@ export class RequestLogger extends ConsoleLogger {
   }
 
   protected getLambdaContextMessage(contextMessage?: string) {
+    if (this.diagnosticLog?.enabled === true) return { context: 'core' }
     const ctx = extractInvokeContext()
     const userContext = getUserContext(ctx)
     const requestId = ctx?.context?.awsRequestId || undefined
@@ -107,4 +133,23 @@ export function getLogLevels(level: AppLogLevel): LogLevel[] {
               ? 5
               : 0
   return levels.slice(start)
+}
+
+/**
+ * The SDK's application logger at the level set by `LOG_LEVEL`. With an
+ * enabled diagnostic log, every message is written as a metadata record.
+ */
+export function createRequestLogger(
+  diagnosticLog?: DiagnosticLogService,
+): RequestLogger {
+  const logLevel: AppLogLevel =
+    (process.env.LOG_LEVEL as AppLogLevel) ?? 'verbose'
+  return new RequestLogger(
+    'main',
+    {
+      logLevels: getLogLevels(logLevel),
+      timestamp: logLevel === 'verbose' || logLevel === 'debug',
+    },
+    diagnosticLog,
+  )
 }

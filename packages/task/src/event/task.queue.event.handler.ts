@@ -73,7 +73,9 @@ export class TaskQueueEventHandler
         this.taskService.updateStatus(taskKey, TaskStatusEnum.FAILED, {
           error,
         }),
-        this.taskService.publishAlarm(event, (error as Error).stack),
+        this.taskService.alarmMessagePrivacyEnabled === true
+          ? this.taskService.publishAlarm(event, undefined, 'task-queue-failed')
+          : this.taskService.publishAlarm(event, (error as Error).stack),
       ])
       throw error
     }
@@ -140,7 +142,13 @@ export class TaskQueueEventHandler
         this.taskService.updateStatus(taskKey, TaskStatusEnum.FAILED, {
           error: (error as Error).stack,
         }),
-        this.taskService.publishAlarm(event, (error as Error).stack),
+        this.taskService.alarmMessagePrivacyEnabled === true
+          ? this.taskService.publishAlarm(
+              event,
+              undefined,
+              'task-sfn-start-failed',
+            )
+          : this.taskService.publishAlarm(event, (error as Error).stack),
       ])
       throw error
     }

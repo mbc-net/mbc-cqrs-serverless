@@ -1,0 +1,10 @@
+{
+  "name": "serverless-dashboard-simple-git-compat",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "main": "index.cjs",
+  "dependencies": {
+    "simple-git-v4": "npm:simple-git@4.3.0"
+  }
+}

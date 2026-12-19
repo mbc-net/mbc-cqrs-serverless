@@ -37,8 +37,79 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
+      - name: Check workspace dependency behavior
+        run: |
+          node scripts/check-workspace-semver-consumers.cjs
+          node scripts/check-workspace-nx-dependencies.cjs
+          node scripts/check-nest-minifier-dependencies.cjs
+          node scripts/check-jest-babel-dependencies.cjs
+          node scripts/check-workspace-handlebars-consumers.cjs
+          node scripts/check-step-functions-definition.cjs
+          node scripts/check-mcp-schema-references.cjs
+          node scripts/check-offline-scheduler-dependencies.cjs
+          node scripts/check-serverless-http-dependencies.cjs
+          node scripts/check-serverless-dashboard-git.cjs
+          node scripts/check-offline-websocket-dependencies.cjs
+          node scripts/check-ip-address-dependencies.cjs
+          node scripts/check-eslint-glob-dependencies.cjs
+          node scripts/check-nest-file-type-dependencies.cjs
+          node scripts/check-nest-http-dependencies.cjs packages/core
+          node scripts/check-offline-email-dependencies.cjs
+          node scripts/check-sigstore-dependencies.cjs
+          node scripts/check-aws-xml-dependencies.cjs
+
+      - name: Check simulator dependency behavior
+        run: |
+          for root in packages/cli/templates packages/core/test; do
+            appsync="$root/infra-local/appsync-simulator"
+            cognito="$root/infra-local/cognito-local"
+            npm ci --prefix "$appsync" --ignore-scripts --no-audit --no-fund
+            node scripts/check-appsync-simulator-dependencies.cjs "$appsync"
+            node scripts/check-express-dependencies.cjs "$appsync" @aws-amplify/amplify-appsync-simulator
+            node scripts/check-ip-address-dependencies.cjs "$appsync" appsync
+            if [ "$root" = packages/cli/templates ]; then
+              node scripts/check-aws-xml-dependencies.cjs "$appsync" appsync
+            fi
+            npm ci --prefix "$cognito" --ignore-scripts --no-audit --no-fund
+            node scripts/check-cognito-local-dependencies.cjs "$cognito"
+            node scripts/check-express-dependencies.cjs "$cognito" cognito-local
+          done
+
+      - name: Check sample dependency behavior
+        run: |
+          for example in examples/master examples/seq; do
+            npm ci --prefix "$example" --ignore-scripts --no-audit --no-fund
+            node scripts/check-express-dependencies.cjs "$example" @nestjs/platform-express
+            node scripts/check-nest-http-dependencies.cjs "$example"
+          done
+
+      - name: Check CLI application template dependency behavior
+        if: matrix.node-version == '22.x'
+        run: |
+          template_dir=$(mktemp -d)
+          trap 'rm -rf "$template_dir"' EXIT
+          cp packages/cli/templates/package.json packages/cli/templates/package-lock.json "$template_dir/"
+          cp -R packages/cli/templates/vendor "$template_dir/"
+          npm ci --prefix "$template_dir" --ignore-scripts --no-audit --no-fund
+          node scripts/check-offline-websocket-dependencies.cjs "$template_dir" package.json
+          node scripts/check-template-process-dependencies.cjs "$template_dir"
+          node scripts/check-offline-scheduler-dependencies.cjs "$template_dir" package.json
+          node scripts/check-serverless-http-dependencies.cjs "$template_dir" package.json
+          node scripts/check-serverless-dashboard-git.cjs "$template_dir" package.json
+          node scripts/check-nest-minifier-dependencies.cjs "$template_dir"
+          node scripts/check-jest-babel-dependencies.cjs "$template_dir"
+          node scripts/check-nest-http-dependencies.cjs "$template_dir"
+          node scripts/check-eslint-glob-dependencies.cjs "$template_dir" template
+          node scripts/check-offline-email-dependencies.cjs "$template_dir" package.json
+          node scripts/check-aws-xml-dependencies.cjs "$template_dir" template
+          node scripts/check-step-functions-definition.cjs "$template_dir" package.json
+
       - name: Build packages
         run: npm run build
+
+      - name: Verify generated Nest application and audit production dependencies
+        if: matrix.node-version == '22.x'
+        run: node scripts/check-generated-nest-application.cjs
 
       - name: Check code formatting
         run: npm run format:check
@@ -189,9 +260,59 @@ jobs:
           reporter: jest-junit
           fail-on-error: 'true'
 
+  native_dynamodb_e2e_tests:
+    name: Native DynamoDB Local E2E Tests
+    needs: unit_tests
+    runs-on: ubuntu-latest
+    # Runs a JAR taken from a pinned image, so keep the token read-only and off the disk.
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        node-version: [22.x, 24.x]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: '21'
+
+      - name: Sync lockfile
+        run: npm install --package-lock-only --ignore-scripts
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build packages
+        run: npm run build
+
+      - name: Install DynamoDB Local
+        env:
+          # amazon/dynamodb-local:3.3.2, pinned by digest: the JAR cannot change
+          # under us, and a tampered image would not match. Bump both together.
+          DYNAMODB_LOCAL_IMAGE: amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86
+        run: |
+          docker pull "$DYNAMODB_LOCAL_IMAGE"
+          container=$(docker create "$DYNAMODB_LOCAL_IMAGE")
+          docker cp "$container:/home/dynamodblocal" "$RUNNER_TEMP/dynamodb-local"
+          docker rm "$container"
+          test -f "$RUNNER_TEMP/dynamodb-local/DynamoDBLocal.jar"
+          test -d "$RUNNER_TEMP/dynamodb-local/DynamoDBLocal_lib"
+          echo "STRICT_INLINE_DYNAMODB_HOME=$RUNNER_TEMP/dynamodb-local" >> "$GITHUB_ENV"
+
+      - name: Run native DynamoDB e2e tests
+        run: npx lerna run test:e2e-native --scope=@mbc-cqrs-serverless/core --scope=@mbc-cqrs-serverless/task --concurrency=1
+
   publish:
     name: Publish
-    needs: e2e_tests
+    needs: [e2e_tests, native_dynamodb_e2e_tests]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
     permissions:

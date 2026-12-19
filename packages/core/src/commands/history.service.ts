@@ -1,6 +1,7 @@
-import { Inject, Injectable, Logger } from '@nestjs/common'
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common'
 
 import { DynamoDbService } from '../data-store/dynamodb.service'
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 import { addSortKeyVersion, getTenantCode } from '../helpers'
 import { CommandModuleOptions, DataModel, DetailKey } from '../interfaces'
 import { MODULE_OPTIONS_TOKEN } from './command.module-definition'
@@ -21,6 +22,7 @@ export class HistoryService {
     private readonly dynamoDbService: DynamoDbService,
     private readonly dataService: DataService,
     private readonly ttlService: TtlService,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
   ) {
     this.tableName = this.dynamoDbService.getTableName(
       this.options.tableName,
@@ -49,7 +51,15 @@ export class HistoryService {
     )
     data.ttl = ttl
 
-    this.logger.debug('publish::', data)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'projection',
+        operation: 'publish',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('publish::', data)
+    }
     return await this.dynamoDbService.putItem(this.tableName, data)
   }
 
