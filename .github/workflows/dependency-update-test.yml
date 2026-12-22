@@ -7,6 +7,8 @@ on:
       - 'package.json'
       - '**/package.json'
       - '.github/workflows/dependency-update-test.yml'
+      - 'scripts/analyze-lockfile-changes.cjs'
+      - 'scripts/analyze-lockfile-changes.test.cjs'
 
 permissions:
   contents: read
@@ -64,31 +66,42 @@ jobs:
       - name: Check for outdated packages
         run: npm outdated || true
 
+      - name: Test dependency change analysis
+        run: node --test scripts/analyze-lockfile-changes.test.cjs
+
       - name: Analyze dependency changes
         id: analyze
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          # Get the list of changed dependencies
-          git diff origin/main...HEAD -- package-lock.json > /tmp/lockfile-diff.txt || true
-
-          # Count changed packages.
-          # `grep -c` already prints "0" when there is no match (and exits
-          # non-zero), so the old `|| echo "0"` appended a SECOND "0", producing
-          # a two-line value ("0\n0"). Writing that to $GITHUB_OUTPUT fails with
-          # "Invalid format '0'". This triggers whenever the PR changes a
-          # package.json (workflow trigger) but the root package-lock.json has no
-          # diff vs the current main (e.g. a PR to develop after main already
-          # carries develop's lockfile). Use `|| true` (grep's own "0" stays) and
-          # a default so the value is always a single line.
-          CHANGED_COUNT=$(grep -c '"version":' /tmp/lockfile-diff.txt || true)
-          CHANGED_COUNT=${CHANGED_COUNT:-0}
-          echo "changed_packages=$CHANGED_COUNT" >> $GITHUB_OUTPUT
-
-          # Check for major version updates
-          if grep -E '^\+.*"version":\s*"[0-9]+\.' /tmp/lockfile-diff.txt | grep -E '"[0-9]+\.' > /dev/null 2>&1; then
-            echo "has_major_updates=true" >> $GITHUB_OUTPUT
-            echo "::warning::Major version updates detected. Extra caution advised."
+          # The checkout is the PR merged into its base branch, and "Sync
+          # lockfile" has synced its lockfile: that is what was installed and
+          # tested. Compare it with the base branch commit it was merged onto,
+          # synced the same way, so changes already on the base branch are not
+          # attributed to this PR and manifest-only changes are not missed.
+          #
+          # The build and tests above decide the job result. If this analysis
+          # fails (for example, the base branch no longer resolves), it is
+          # reported as analysis_status=failed instead of failing the job.
+          if git rev-parse --verify --quiet HEAD^2 > /dev/null; then
+            BASE_COMMIT=$(git rev-parse HEAD^1)
           else
-            echo "has_major_updates=false" >> $GITHUB_OUTPUT
+            BASE_COMMIT=$(git merge-base "$BASE_SHA" HEAD) || BASE_COMMIT=
+            if [ -z "$BASE_COMMIT" ]; then
+              echo "No merge base found for base $BASE_SHA and HEAD $(git rev-parse HEAD)."
+            fi
+          fi
+          if [ -n "$BASE_COMMIT" ] \
+            && git worktree add --detach "$RUNNER_TEMP/base" "$BASE_COMMIT" \
+            && (cd "$RUNNER_TEMP/base" && npm install --package-lock-only --ignore-scripts) \
+            && node scripts/analyze-lockfile-changes.cjs \
+              "$RUNNER_TEMP/base/package-lock.json" \
+              package-lock.json \
+              --github-output "$GITHUB_OUTPUT"; then
+            echo "analysis_status=ok" >> "$GITHUB_OUTPUT"
+          else
+            echo "analysis_status=failed" >> "$GITHUB_OUTPUT"
+            echo "::warning::Could not analyze dependency changes against the base branch. See the Analyze dependency changes step log."
           fi
 
       - name: Save test results for comment
@@ -98,6 +111,8 @@ jobs:
           echo "${{ github.event.pull_request.number }}" > ./test-results/pr_number.txt
           echo "${{ steps.snapshot-check.outputs.snapshot_changed }}" > ./test-results/snapshot_changed.txt
           echo "${{ steps.analyze.outputs.has_major_updates }}" > ./test-results/has_major_updates.txt
+          # Empty when an earlier step failed and the analysis did not run.
+          echo "${{ steps.analyze.outputs.analysis_status || 'skipped' }}" > ./test-results/analysis_status.txt
 
       - name: Upload test results
         if: always()
