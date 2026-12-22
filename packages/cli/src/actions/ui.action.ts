@@ -1,6 +1,7 @@
 import { execSync } from 'child_process'
 import { Command } from 'commander'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
+import { rm } from 'fs/promises'
 import path from 'path'
 
 import { logger } from '../ui'
@@ -10,9 +11,10 @@ const repoUrl = 'https://gitlab.com/mbc-net/common/mbc-cqrs-ui-common.git'
 const componentOptions = ['all', 'appsync', 'component']
 
 // Like `rm -rf`: removes files and folders, and ignores a missing path.
-// Retries transient errors such as EBUSY on Windows, as rimraf did.
-function removePath(target: string) {
-  rmSync(target, { recursive: true, force: true, maxRetries: 10 })
+// Retries transient errors such as EBUSY on Windows, as rimraf did. The
+// promise API retries the whole removal; rmSync does not retry every step.
+async function removePath(target: string) {
+  await rm(target, { recursive: true, force: true, maxRetries: 10 })
 }
 
 /* eslint-disable no-console */
@@ -54,7 +56,7 @@ export default async function uiAction(options: object, command: Command) {
   }
 
   // Copy source
-  installTemplate({
+  await installTemplate({
     auth,
     token,
     pathDir,
@@ -82,7 +84,7 @@ export default async function uiAction(options: object, command: Command) {
   )
 
   // Modify package.json
-  modifyDependencies({ pathDir, component })
+  await modifyDependencies({ pathDir, component })
 
   // npm install
   logger.title('deps', `Installing dependencies`)
@@ -91,7 +93,7 @@ export default async function uiAction(options: object, command: Command) {
   logger.success(`Dependencies installed`)
 }
 
-const installTemplate = ({
+const installTemplate = async ({
   auth,
   token,
   pathDir,
@@ -120,18 +122,18 @@ const installTemplate = ({
   console.log(logs.toString())
 
   // remove .git
-  removePath(`${destDir}/.git`)
+  await removePath(`${destDir}/.git`)
 
   if (component === 'component') {
-    removePath(`${destDir}/appsync`)
+    await removePath(`${destDir}/appsync`)
   } else if (component === 'appsync') {
-    ;['components', 'lib', 'modules', 'styles', 'types'].forEach((name) =>
-      removePath(`${destDir}/${name}`),
-    )
+    for (const name of ['components', 'lib', 'modules', 'styles', 'types']) {
+      await removePath(`${destDir}/${name}`)
+    }
   }
 }
 
-const modifyDependencies = ({
+const modifyDependencies = async ({
   pathDir,
   component,
 }: {
@@ -159,7 +161,7 @@ const modifyDependencies = ({
     },
   )
 
-  removePath(`${destDir}/package.json`)
+  await removePath(`${destDir}/package.json`)
 }
 
 const getModifyPackage = ({

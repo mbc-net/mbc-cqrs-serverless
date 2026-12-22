@@ -69,16 +69,25 @@ async function main() {
         overrideConfig: [{ rules: { quotes: ['error', 'invalid-style'] } }],
       })
       await assert.rejects(invalidFlatRules.lintFiles(['one.js']), /quotes/)
-      // @nestjs/cli is the template's glob consumer; the CLI no longer
-      // depends on rimraf or glob.
-      const nestCliRequire = createRequire(
-        projectRequire.resolve('@nestjs/cli/package.json'),
+      const cliPackageJson = projectRequire.resolve(
+        '@mbc-cqrs-serverless/cli/package.json',
       )
-      const { globSync } = nestCliRequire('glob')
-      assert.deepEqual(globSync('**/*.{js,cjs}', { cwd: fixture }).sort(), [
-        'one.js',
-        'two.cjs',
-      ])
+      const cliRequire = createRequire(cliPackageJson)
+      const consumers = [
+        createRequire(projectRequire.resolve('@nestjs/cli/package.json')),
+      ]
+      // Older CLI releases used rimraf (and through it glob); the
+      // template lockfile may still pin one of them.
+      if (cliRequire('./package.json').dependencies?.rimraf) {
+        consumers.push(createRequire(cliRequire.resolve('rimraf')))
+      }
+      for (const consumer of consumers) {
+        const { globSync } = consumer('glob')
+        assert.deepEqual(globSync('**/*.{js,cjs}', { cwd: fixture }).sort(), [
+          'one.js',
+          'two.cjs',
+        ])
+      }
     }
   } finally {
     rmSync(fixture, { recursive: true, force: true })

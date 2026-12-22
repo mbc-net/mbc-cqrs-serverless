@@ -1,11 +1,13 @@
 import { execSync } from 'child_process'
-import { existsSync, readFileSync, rmSync } from 'fs'
+import { existsSync, readFileSync } from 'fs'
+import { rm } from 'fs/promises'
 import path from 'path'
 
 import uiAction from './ui.action'
 
 jest.mock('child_process')
 jest.mock('fs')
+jest.mock('fs/promises')
 jest.mock('path')
 
 describe('UI Action', () => {
@@ -123,7 +125,7 @@ describe('UI Action', () => {
     describe('Purpose: Test removal of cloned files', () => {
       const destDir = '/work/src/common'
       const removed = () =>
-        (rmSync as jest.Mock).mock.calls.map(([target, options]) => {
+        (rm as jest.Mock).mock.calls.map(([target, options]) => {
           expect(options).toEqual({ recursive: true, force: true, maxRetries: 10 })
           return target
         })
@@ -135,6 +137,7 @@ describe('UI Action', () => {
           JSON.stringify({ dependencies: {}, devDependencies: {} }),
         )
         ;(execSync as jest.Mock).mockReturnValue(Buffer.from(''))
+        ;(rm as jest.Mock).mockResolvedValue(undefined)
       })
 
       afterEach(() => {
@@ -142,6 +145,17 @@ describe('UI Action', () => {
         ;(existsSync as jest.Mock).mockReset()
         ;(readFileSync as jest.Mock).mockReset()
         ;(execSync as jest.Mock).mockReset()
+        ;(rm as jest.Mock).mockReset()
+      })
+
+      it('stops before installing when a removal fails', async () => {
+        const error = Object.assign(new Error('busy'), { code: 'EBUSY' })
+        ;(rm as jest.Mock).mockRejectedValueOnce(error)
+
+        await expect(
+          uiAction({ ...mockOptions, component: 'all' }, mockCommand),
+        ).rejects.toBe(error)
+        expect(execSync).not.toHaveBeenCalledWith('npm i')
       })
 
       it('removes .git and the cloned package.json for all components', async () => {
