@@ -36,6 +36,7 @@
   ],
   "author": "Murakami Business Consulting, Inc.",
   "license": "MIT",
+  "packageManager": "npm@10.9.11",
   "bugs": {
     "url": "https://github.com/mbc-net/mbc-cqrs-serverless/issues"
   },
