@@ -152,6 +152,28 @@ describe('scaffolding template integrity', () => {
     })
   })
 
+  // Generated projects run `npm ci` with the npm bundled with Node 22 (npm
+  // 10). A lockfile written by npm 11 drops optional peers that npm 10
+  // expects (chokidar under @angular-devkit) and `npm ci` fails, while an npm
+  // 10 lockfile works with both. Dependabot picks its npm version from
+  // "packageManager", so the template and the root pin the same npm 10.
+  describe('packageManager (npm version for lockfile updates)', () => {
+    const readPackageManager = (file: string) =>
+      JSON.parse(readFileSync(file, 'utf-8')).packageManager
+
+    it('pins npm 10 in the template', () => {
+      expect(
+        readPackageManager(path.join(templatesDir, 'package.json')),
+      ).toMatch(/^npm@10\.\d+\.\d+$/)
+    })
+
+    it('pins the same npm version in the repository root', () => {
+      expect(
+        readPackageManager(path.join(templatesDir, '../../../package.json')),
+      ).toBe(readPackageManager(path.join(templatesDir, 'package.json')))
+    })
+  })
+
   describe('prisma/ddb.ts (npm run migrate:ddb)', () => {
     const packageJson = JSON.parse(
       readFileSync(path.join(templatesDir, 'package.json'), 'utf-8'),
