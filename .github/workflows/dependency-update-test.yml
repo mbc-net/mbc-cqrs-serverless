@@ -6,6 +6,7 @@ on:
       - 'package-lock.json'
       - 'package.json'
       - '**/package.json'
+      - '.github/workflows/dependency-update-test.yml'
 
 permissions:
   contents: read
@@ -34,16 +35,16 @@ jobs:
         run: npm run build
 
       - name: Run integration tests
-        run: npm test -- --testPathPattern="integration" --passWithNoTests
+        run: npm test -- "integration" --passWithNoTests
 
       - name: Run breaking change detection tests
-        run: npm test -- --testPathPattern="breaking-change-detection"
+        run: npm test -- "breaking-change-detection"
 
       - name: Run API snapshot tests
-        run: npm test -- --testPathPattern="api-snapshot" --updateSnapshot
+        run: npm test -- "api-snapshot" --updateSnapshot
 
       - name: Run performance regression tests
-        run: npm test -- --testPathPattern="performance-regression"
+        run: npm test -- "performance-regression"
 
       - name: Check for snapshot changes
         id: snapshot-check
