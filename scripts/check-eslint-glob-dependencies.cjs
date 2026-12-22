@@ -69,20 +69,16 @@ async function main() {
         overrideConfig: [{ rules: { quotes: ['error', 'invalid-style'] } }],
       })
       await assert.rejects(invalidFlatRules.lintFiles(['one.js']), /quotes/)
-      const cliRequire = createRequire(
-        projectRequire.resolve('@mbc-cqrs-serverless/cli/package.json'),
-      )
-      const rimrafRequire = createRequire(cliRequire.resolve('rimraf'))
+      // @nestjs/cli is the template's glob consumer; the CLI no longer
+      // depends on rimraf or glob.
       const nestCliRequire = createRequire(
         projectRequire.resolve('@nestjs/cli/package.json'),
       )
-      for (const consumer of [rimrafRequire, nestCliRequire]) {
-        const { globSync } = consumer('glob')
-        assert.deepEqual(globSync('**/*.{js,cjs}', { cwd: fixture }).sort(), [
-          'one.js',
-          'two.cjs',
-        ])
-      }
+      const { globSync } = nestCliRequire('glob')
+      assert.deepEqual(globSync('**/*.{js,cjs}', { cwd: fixture }).sort(), [
+        'one.js',
+        'two.cjs',
+      ])
     }
   } finally {
     rmSync(fixture, { recursive: true, force: true })

@@ -10,8 +10,9 @@ const repoUrl = 'https://gitlab.com/mbc-net/common/mbc-cqrs-ui-common.git'
 const componentOptions = ['all', 'appsync', 'component']
 
 // Like `rm -rf`: removes files and folders, and ignores a missing path.
+// Retries transient errors such as EBUSY on Windows, as rimraf did.
 function removePath(target: string) {
-  rmSync(target, { recursive: true, force: true })
+  rmSync(target, { recursive: true, force: true, maxRetries: 10 })
 }
 
 /* eslint-disable no-console */

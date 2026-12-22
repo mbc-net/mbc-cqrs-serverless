@@ -124,7 +124,7 @@ describe('UI Action', () => {
       const destDir = '/work/src/common'
       const removed = () =>
         (rmSync as jest.Mock).mock.calls.map(([target, options]) => {
-          expect(options).toEqual({ recursive: true, force: true })
+          expect(options).toEqual({ recursive: true, force: true, maxRetries: 10 })
           return target
         })
 
