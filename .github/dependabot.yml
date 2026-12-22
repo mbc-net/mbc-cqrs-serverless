@@ -36,6 +36,10 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "class-validator"
         update-types: ["version-update:semver-major"]
+      # ts-jest 29 declares typescript < 6 and typescript-eslint 8 declares
+      # typescript < 6.1 as peer ranges. Revisit when both support a newer major.
+      - dependency-name: "typescript"
+        versions: [">= 6.0.0"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

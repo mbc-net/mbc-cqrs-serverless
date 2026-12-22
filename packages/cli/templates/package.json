@@ -138,7 +138,7 @@
     "body-parser@2": "^2.4.0",
     "@angular-devkit/core": {
       "ajv": "^8.18.0",
-      "picomatch": "^4.0.4"
+      "picomatch@4": "^4.0.4"
     },
     "shell-quote": "^1.8.4",
     "uuid": "^11.1.1",

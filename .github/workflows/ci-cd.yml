@@ -90,6 +90,9 @@ jobs:
           trap 'rm -rf "$template_dir"' EXIT
           cp packages/cli/templates/package.json packages/cli/templates/package-lock.json "$template_dir/"
           cp -R packages/cli/templates/vendor "$template_dir/"
+          # Generated projects run `npm ci` on Node.js 22 (npm 10) in CodeBuild,
+          # while Dependabot and Node.js 24 use npm 11. The lockfile must satisfy both.
+          npx -y npm@11.19.1 ci --dry-run --prefix "$template_dir" --ignore-scripts --no-audit --no-fund
           npm ci --prefix "$template_dir" --ignore-scripts --no-audit --no-fund
           node scripts/check-offline-websocket-dependencies.cjs "$template_dir" package.json
           node scripts/check-template-process-dependencies.cjs "$template_dir"
