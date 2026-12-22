@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`API Snapshot Tests Complex data structure snapshots should handle CQRS command structure consistently 1`] = `
 {
