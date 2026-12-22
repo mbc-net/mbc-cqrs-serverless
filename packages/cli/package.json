@@ -52,7 +52,7 @@
     "cli-table3": "^0.6.5",
     "commander": "^11.1.0",
     "js-yaml": "^4.1.0",
-    "rimraf": "^5.0.5"
+    "rimraf": "^6.1.6"
   },
   "devDependencies": {
     "@faker-js/faker": "^8.3.1",
