@@ -1,4 +1,3 @@
-import { faker } from '@faker-js/faker'
 import {
   copyFileSync,
   mkdtempSync,
@@ -66,7 +65,7 @@ describe('usePackageVersion', () => {
   })
 
   it('it should update name', () => {
-    const name = faker.word.sample()
+    const name = 'my-new-project'
     usePackageVersion(destDir, packageVersion, name)
     const tplPackageJson = JSON.parse(readFileSync(fname).toString())
 

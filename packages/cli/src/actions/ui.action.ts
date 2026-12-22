@@ -1,14 +1,18 @@
 import { execSync } from 'child_process'
 import { Command } from 'commander'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import path from 'path'
-import { rimrafSync } from 'rimraf'
 
 import { logger } from '../ui'
 
 const repoUrl = 'https://gitlab.com/mbc-net/common/mbc-cqrs-ui-common.git'
 
 const componentOptions = ['all', 'appsync', 'component']
+
+// Like `rm -rf`: removes files and folders, and ignores a missing path.
+function removePath(target: string) {
+  rmSync(target, { recursive: true, force: true })
+}
 
 /* eslint-disable no-console */
 export default async function uiAction(options: object, command: Command) {
@@ -115,13 +119,13 @@ const installTemplate = ({
   console.log(logs.toString())
 
   // remove .git
-  rimrafSync(`${destDir}/.git`)
+  removePath(`${destDir}/.git`)
 
   if (component === 'component') {
-    rimrafSync(`${destDir}/appsync`)
+    removePath(`${destDir}/appsync`)
   } else if (component === 'appsync') {
     ;['components', 'lib', 'modules', 'styles', 'types'].forEach((name) =>
-      rimrafSync(`${destDir}/${name}`),
+      removePath(`${destDir}/${name}`),
     )
   }
 }
@@ -154,7 +158,7 @@ const modifyDependencies = ({
     },
   )
 
-  rimrafSync(`${destDir}/package.json`)
+  removePath(`${destDir}/package.json`)
 }
 
 const getModifyPackage = ({
