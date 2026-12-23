@@ -50,6 +50,11 @@ This skill helps migrate MBC CQRS Serverless projects between versions.
 | v1.6.0 | v1.7.0 | Low | Opt-in atomic command admission (`getCommandAdmissionConditions`, `CommandAdmissionRejectedException` / `CommandAdmissionContentionException`); unit-test mocks of `DynamoDbService` used with the real `CommandService` need `putItemWithConditions`; `dynamodb:ConditionCheckItem` only if you adopt the hook |
 | v1.7.0 | v1.8.0 | **Medium** | master only, behaviour changes for every app using master: setting/data codes and user/group ids reject `#` and `@` (400), rows stored with `@` in their key can no longer be updated, deleted or read by `getSetting`; master copy fixes; `POST /api/master-bulk` upserts settings before data; opt-in `controllerAuth`, `systemId` + `@MasterAccessResolver()` (RDS `system_id` column + handler change, `invokeContext` required), MySQL search (`databaseProvider`) |
 | v1.8.0 | v1.8.1 | **Medium** | **Security** (cli template): app client may write only `name` (users could rewrite `custom:roles`); ECS task role gets Cognito admin actions; existing projects must edit `infra-stack.ts` and audit `custom:roles` / `custom:tenant` / `custom:groups` |
+| v1.8.1 | v1.8.2 | Low | Opt-in explicit tenant selection (`EXPLICIT_TENANT_SELECTION_CODES`, default empty: no change) |
+| v1.8.2 | v1.8.3 | Low | `consistentRead` preserved through `CommandService.getItem` / `getLatestItem` (transparent) |
+| v1.8.3 | v1.8.4 | **Medium** | **Security** (directory, GHSA-cqmq-8pr7-47f5): tenant and email come from the JWT; `POST /api/directory/file/view` takes `id` instead of `key`; clients must be updated |
+| v1.8.4 | v1.8.5 | Low | **Security** (directory, GHSA-gh25-vx8x-29r8): `GET /api/directory/summary` scoped to the caller's tenant; `getTenantFileSizeSummary()` takes `{ invokeContext }` |
+| v1.8.5 | v1.9.0 | **High** | **NestJS 11, Express 5, `@nestjs/swagger` 11**: upgrade every `@nestjs/*` package with MBC and keep a single NestJS; name wildcard routes (`*splat`); `updateTtl()` and `checkExistCode()` behaviour changes; opt-in privacy, strict publication and master validation hook |
 
 ## Migration Guides
 
@@ -1164,10 +1169,145 @@ Cognito records the caller's `sub` (in `additionalEventData`), not the username,
 
 ---
 
+### v1.8.1 → v1.8.2 (core: explicit tenant selection, opt-in)
+
+No change is required. `EXPLICIT_TENANT_SELECTION_CODES` defaults to empty, so applications that do not set it keep selecting the JWT home tenant.
+
+To opt in, set `EXPLICIT_TENANT_SELECTION_CODES` (for example `common`, or `common,*` to also allow authorized selection of other tenants) and make clients omit `x-tenant-code` when no tenant is selected:
+
+- A selected tenant requires direct membership or `system_admin` authority. Only the selected tenant's direct roles and groups are used.
+- An unauthorized named selection falls back to the home tenant; an unauthorized wildcard selection resolves no tenant and is denied.
+- A literal `*` header is rejected while the opt-in is enabled.
+
+See [Explicit tenant selection](https://github.com/mbc-net/mbc-cqrs-serverless/blob/main/packages/core/README.md#explicit-tenant-selection-opt-in) for the rules.
+
+---
+
+### v1.8.2 → v1.8.3 (core: consistentRead fix, no code changes required)
+
+`CommandService.getItem` with a versionless sort key and `getLatestItem` now pass `consistentRead` to every command-version lookup and the initial data-table read, and `DataService.getItem` accepts the same optional read options. Calls without options keep eventually consistent reads.
+
+---
+
+### v1.8.3 → v1.8.4 (directory: tenant isolation, security)
+
+**Why:** in 1.8.3 and earlier, the directory module trusted the `email` and `tenant` sent by the client and presigned S3 URLs for any key ([GHSA-cqmq-8pr7-47f5](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-cqmq-8pr7-47f5)). An authenticated user could read another tenant's file records and download or upload files in another tenant's S3 prefix. **Every application that mounts the directory controller is affected.**
+
+```bash
+npm install @mbc-cqrs-serverless/directory@1.8.4
+# also update any other @mbc-cqrs-serverless/* packages you use to the same version
+```
+
+Update clients, because the caller's identity now comes only from the JWT:
+
+- The `email` query/body field of every directory request is ignored. The JWT must carry an `email` claim (the Cognito ID token has one) for `RESTRICTED` and `DOMAIN` permissions to match.
+- `POST /api/directory/file/view` requires `id`, the directory item id (`{pk}#{sk}`), instead of `key`. Requests that send only `key` get 400.
+- `POST /api/directory/file` ignores the body `tenant` and uploads under the caller's tenant.
+- `PATCH /api/directory/:id/copy` rejects a `path` outside the caller's tenant prefix and requires read permission on the source item.
+
+Review your S3 access logs for presigned requests to keys outside the caller's tenant prefix. Projects scaffolded before v1.8.1 must also apply the [v1.8.1 app-client fix](#v180--v181-cli-app-client-write-attributes-security): otherwise a user who can rewrite their own `email` can still match another user's `RESTRICTED` or `DOMAIN` permission.
+
+---
+
+### v1.8.4 → v1.8.5 (directory: tenant-scoped summary, security)
+
+**Why:** `GET /api/directory/summary` returned every tenant's code, file count and total file size to any authenticated user ([GHSA-gh25-vx8x-29r8](https://github.com/mbc-net/mbc-cqrs-serverless/security/advisories/GHSA-gh25-vx8x-29r8)).
+
+```bash
+npm install @mbc-cqrs-serverless/directory@1.8.5
+```
+
+- Only `system_admin` callers, including a tenant-wide `system_admin` without `custom:tenant`, receive every tenant. Other callers receive only their own tenant, and a caller without a resolved tenant gets 403.
+- Code that calls `DirectoryService.getTenantFileSizeSummary()` directly must pass `{ invokeContext }`.
+
+---
+
+### v1.8.5 → v1.9.0 (NestJS 11, Express 5, @nestjs/swagger 11)
+
+**Why:** core now depends on NestJS 11 (`@nestjs/common`, `@nestjs/core` and `@nestjs/platform-express` `^11.2.14`), Express 5 and `@nestjs/swagger` 11. The NestJS 11 floor includes the fix for [CVE-2026-35515](https://github.com/advisories/GHSA-36xv-jgw5-4q75). **Every application must upgrade its own NestJS packages.** If the application keeps NestJS 10, npm installs a second NestJS under core and the application fails at startup with errors such as `Nest can't resolve dependencies`.
+
+**Step 1 — Update MBC and NestJS packages together.** Only install the MBC packages you already use. If `package.json` pins an exact NestJS version (such as `"@nestjs/common": "10.4.16"`), replace it. Projects generated by the CLI list NestJS in `devDependencies`; keep them there.
+
+```bash
+npm install \
+  @mbc-cqrs-serverless/core@1.9.0 \
+  @nestjs/common@^11.2.14 \
+  @nestjs/core@^11.2.14 \
+  @nestjs/platform-express@^11.2.14 \
+  @nestjs/swagger@^11.4.8
+
+npm install -D \
+  @mbc-cqrs-serverless/cli@1.9.0 \
+  @nestjs/testing@^11.2.14 \
+  @nestjs/schematics@^11.1.0 \
+  @types/express@^5.0.6
+```
+
+Also upgrade other NestJS packages (`@nestjs/config` `^4`, `@nestjs/mapped-types` `^2.1`, `@nestjs/cli` `^11`) and third-party NestJS libraries (Passport, JWT, Prisma integrations) to releases that support NestJS 11.
+
+**Step 2 — Verify a single NestJS installation.**
+
+```bash
+npm ls @nestjs/core @nestjs/common @mbc-cqrs-serverless/core
+```
+
+Every entry must resolve the same 11.x version without `invalid` or `ERESOLVE`. If a nested copy remains under `node_modules/@mbc-cqrs-serverless/core/node_modules`, find the package that still requests NestJS 10 and upgrade it.
+
+**Step 3 — Name Express 5 wildcards.**
+
+```typescript
+// Before (v1.8.x, Express 4)
+@Get('files/*')
+consumer.apply(LoggerMiddleware).forRoutes('*')
+
+// After (v1.9.0, Express 5)
+@Get('files/*splat')
+consumer.apply(LoggerMiddleware).forRoutes('{*splat}')
+```
+
+Find candidates with `grep -rnE "@(Get|Post|Put|Patch|Delete|All)\('[^']*\*" src/` and `grep -rn "forRoutes(" src/`. Core keeps the extended query parser, so nested and array query parameters (`?filter[name]=a&ids[]=1`) are parsed as before.
+
+**Step 4 — Review Swagger decorators.** With `@nestjs/swagger` 11, `required` on a `type: 'object'` property describes the object's own properties. Mark the property itself optional with `selfRequired: false`:
+
+```typescript
+@ApiProperty({ type: 'object', additionalProperties: true, selfRequired: false })
+attributes?: Record<string, any>
+```
+
+Replace deep imports such as `@nestjs/swagger/dist/constants` with imports from the package entry point.
+
+**Step 5 — Check the behaviour changes without opt-in.**
+
+- `CommandService.updateTtl()` updates only the `ttl` attribute of the previous command version with `UpdateItem` (condition `attribute_exists(pk)`). If that version was deleted in the meantime, it returns `null` and no longer re-creates the row. The Lambda role needs `dynamodb:UpdateItem` on the command table; roles that follow the generated template already have it.
+- `MasterSettingService.checkExistCode(tenantCode, code)` matches the setting sort key (`MASTER_SETTING#<code>`). A code that is empty or contains `#` or `@` returns `false`, and `USER` and `GROUP` no longer match personal or group settings.
+- The `master-rds.handler.ts` template now stores the full code after the first `#` in `masterCode` (`skSplit.slice(1).join(KEY_SEPARATOR)`). Existing projects keep their own handler and do not need to change it.
+
+**Step 6 — Build, test and run locally.**
+
+```bash
+npm run build:prod
+npm run test
+npm run offline:sls
+npm ls @mbc-cqrs-serverless/core   # 1.9.0
+```
+
+Check a JSON `POST`, a request with nested query parameters, and a route that does not exist (404).
+
+**Opt-in features (no change until enabled):** `diagnosticLogPrivacy: 'metadata-only-v1'` and `alarmMessagePrivacy: 'metadata-only-v1'` (metadata-only logs and SNS alarms), the `strictPublication` option of `CommandModule.register()` (publication-only `StrictPublicationPort`), and the master `validateDataWriteKey()` hook with the `masterDataService` module option. See the [v1.9.0 migration guide](https://mbc-cqrs-serverless.mbc-net.com/docs/migration/v1.9.0) for details.
+
+**Action required:** Steps 1–4 and 6 for every project. Step 5 only if you rely on the changed behaviour.
+
+---
+
 ## Version Compatibility Matrix
 
 | Core Version | CLI Version | NestJS | Node.js | TypeScript |
 |--------------|-------------|--------|---------|------------|
+| v1.9.0 | v1.9.0 | 11.x | 22.23.4+ | 5.x |
+| v1.8.5 | v1.8.5 | 10.x | 22.23.4+ | 5.x |
+| v1.8.4 | v1.8.4 | 10.x | 22.23.4+ | 5.x |
+| v1.8.3 | v1.8.3 | 10.x | 22.23.4+ | 5.x |
+| v1.8.2 | v1.8.2 | 10.x | 22.23.4+ | 5.x |
 | v1.8.1 | v1.8.1 | 10.x | 22.23.4+ | 5.x |
 | v1.8.0 | v1.8.0 | 10.x | 22.23.4+ | 5.x |
 | v1.7.0 | v1.7.0 | 10.x | 22.23.4+ | 5.x |

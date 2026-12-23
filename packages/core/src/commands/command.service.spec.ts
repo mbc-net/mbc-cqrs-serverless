@@ -17,7 +17,7 @@
  */
 import { createMock } from '@golevelup/ts-jest'
 import { Test } from '@nestjs/testing'
-import { ModuleMocker, MockFunctionMetadata } from 'jest-mock'
+import { MockMetadata, ModuleMocker } from 'jest-mock'
 
 import { IInvoke } from '../context'
 import { DynamoDbService } from '../data-store/dynamodb.service'
@@ -211,7 +211,7 @@ describe('CommandService', () => {
         if (typeof token === 'function') {
           const mockMetadata = moduleMocker.getMetadata(
             token,
-          ) as MockFunctionMetadata<any, any>
+          ) as MockMetadata<any, any>
           const Mock = moduleMocker.generateFromMetadata(mockMetadata)
           return new Mock()
         }

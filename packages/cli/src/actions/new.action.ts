@@ -151,6 +151,10 @@ function usePackageVersion(
     tplPackageJson.name = projectName
   }
 
+  // The template pins npm only so Dependabot updates its lockfile with the npm
+  // that generated projects use in CI (Node 22, npm 10). Do not pass the pin on.
+  delete tplPackageJson.packageManager
+
   tplPackageJson.dependencies['@mbc-cqrs-serverless/core'] = packageVersion
   tplPackageJson.devDependencies['@mbc-cqrs-serverless/cli'] =
     packageJson.version

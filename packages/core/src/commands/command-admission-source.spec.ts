@@ -230,29 +230,40 @@ describe('command admission source binding', () => {
   })
 
   it('classifies a hook value once and rethrows a framework-built error', async () => {
-    let reads = 0
-    const shifting = Object.create(Error.prototype, {
-      $fault: { value: 'client' },
-      $metadata: { value: {} },
-      name: {
-        get() {
-          reads += 1
-          // One SDK instanceof reads name twice; any later read fails.
-          if (reads > 2) throw new Error('synthetic-secret-marker')
-          return 'ConditionalCheckFailedException'
+    const makeShifting = (limit: number) => {
+      const counter = { reads: 0 }
+      const value = Object.create(Error.prototype, {
+        $fault: { value: 'client' },
+        $metadata: { value: {} },
+        name: {
+          get() {
+            counter.reads += 1
+            // Any read beyond one SDK instanceof fails.
+            if (counter.reads > limit)
+              throw new Error('synthetic-secret-marker')
+            return 'ConditionalCheckFailedException'
+          },
         },
-      },
-    })
+      })
+      return { value, counter }
+    }
+    // The SDK decides how often instanceof reads `name`; measure one check.
+    const probe = makeShifting(Number.POSITIVE_INFINITY)
+    expect(probe.value instanceof ConditionalCheckFailedException).toBe(true)
+    const readsPerInstanceof = probe.counter.reads
+    expect(readsPerInstanceof).toBeGreaterThan(0)
+
+    const shifting = makeShifting(readsPerInstanceof)
     const { writer, dynamo } = strictWriter()
-    writer.hookError = shifting
+    writer.hookError = shifting.value
     const error = await writer
       .publishAsync(input as any, {} as any)
       .catch((e) => e)
-    expect(error).not.toBe(shifting)
+    expect(error).not.toBe(shifting.value)
     expect(Object.getPrototypeOf(error)).toBe(
       ConditionalCheckFailedException.prototype,
     )
-    expect(reads).toBe(2)
+    expect(shifting.counter.reads).toBe(readsPerInstanceof)
     expect(dynamo.putItemWithConditions).not.toHaveBeenCalled()
   })
 

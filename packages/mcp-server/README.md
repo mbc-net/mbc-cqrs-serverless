@@ -81,7 +81,7 @@ Get guided assistance:
 |--------|-------------|
 | `cqrs_implementation_guide` | Step-by-step CQRS implementation (module, entity, command, query, event) |
 | `debug_command_error` | Debug command-related errors |
-| `migration_guide` | Version migration guidance through v1.8.1, including security remediation for existing Cognito app clients |
+| `migration_guide` | Version migration guidance through v1.9.0 (NestJS 11), including security remediation for existing Cognito app clients and the directory module |
 
 #### `migration_guide` coverage
 
@@ -94,6 +94,9 @@ Get guided assistance:
 | v1.2.2 | `CsvBatchProcessor` Smart Retry (Poison Pill fix); `ImportQueueEventHandler` payload fix |
 | v1.2.4 | `TaskModule.register()` is now global — must be called once in host `AppModule` |
 | v1.8.1 | Restrict the Cognito app client to writing only `name`; grant ECS task-role Cognito admin actions; audit authorization attributes in existing deployments |
+| v1.8.4 | Directory tenant isolation (GHSA-cqmq-8pr7-47f5): tenant and email from the JWT; `POST /api/directory/file/view` takes the item `id` |
+| v1.8.5 | `GET /api/directory/summary` scoped to the caller's tenant (GHSA-gh25-vx8x-29r8) |
+| v1.9.0 | NestJS 11, Express 5 and `@nestjs/swagger` 11: upgrade every `@nestjs/*` package with MBC, name wildcard routes (`*splat`), `updateTtl()` and `checkExistCode()` behaviour changes |
 
 **v1.8.1 security upgrade:** Updating packages alone does not fix deployed app clients. The `migration_guide` prompt and [`mbc-migrate` skill](skills/mbc-migrate/SKILL.md#v180--v181-cli-app-client-write-attributes-security) explain the required infrastructure edit, frontend changes, and audit of `custom:roles`, `custom:tenant`, and `custom:groups`.
 
