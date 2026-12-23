@@ -471,7 +471,7 @@ function getMigrationGuideMessages(
 
 ## Where to find version-specific breaking changes
 
-Detailed, per-version migration notes (v1.0.x → v1.8.1, including data migrations,
+Detailed, per-version migration notes (v1.0.x → v1.9.0, including data migrations,
 removed APIs, and step-by-step upgrade instructions) live in the **\`mbc-migrate\` skill**
 (\`skills/mbc-migrate/SKILL.md\`) and in the framework **CHANGELOG.md**. These are the
 single source of truth and are kept current with each release — consult them for the
@@ -491,6 +491,9 @@ exact changes between ${fromVersion} and ${toVersion}.
 - **v1.7.0** — Opt-in atomic command admission (\`CommandService.getCommandAdmissionConditions\`, \`CommandAdmissionRejectedException\` 409 / \`CommandAdmissionContentionException\` 503). No runtime change without the hook, but unit tests that run the real \`CommandService\` with a mocked \`DynamoDbService\` must also mock \`putItemWithConditions\`; adopting the hook needs \`dynamodb:ConditionCheckItem\` on witness tables.
 - **v1.8.0** — Master only, with behaviour changes for every app using \`@mbc-cqrs-serverless/master\`: setting/data codes and user/group ids containing \`#\` or \`@\` are rejected (400), and rows stored in v1.7.0 with \`@\` in their key can no longer be updated, deleted or read by \`getSetting\` (find them by an \`sk\` containing \`@\` and re-create them); master copy fixes; \`POST /api/master-bulk\` upserts settings before data. Opt-in \`controllerAuth\`, per-system \`systemId\` with \`@MasterAccessResolver()\` (needs the RDS \`system_id\` column and handler change, and \`invokeContext\` on service calls), and MySQL search (\`databaseProvider\`).
 - **v1.8.1** — *Security, every existing scaffolded project*: restrict the Cognito app client to writing only \`name\` in your own \`infra/libs/infra-stack.ts\` and deploy; updating packages alone does not fix existing pools. In ECS mode, also grant the task role the Cognito admin actions. Move frontend writes of other attributes to an authorized server-side endpoint and audit every user's \`custom:roles\`, \`custom:tenant\`, and \`custom:groups\`. The \`mbc-migrate\` skill includes the stack change, a temporary CLI remediation, and audit steps.
+- **v1.8.4** — *Security, every app that mounts the directory controller* (GHSA-cqmq-8pr7-47f5): the caller's tenant and email now come only from the JWT; the \`email\` request field is ignored, \`POST /api/directory/file/view\` requires the item \`id\` instead of \`key\`, and uploads and copies stay in the caller's tenant. Update clients and review S3 access logs.
+- **v1.8.5** — *Security* (GHSA-gh25-vx8x-29r8): \`GET /api/directory/summary\` returns every tenant only to \`system_admin\`; \`DirectoryService.getTenantFileSizeSummary()\` now takes \`{ invokeContext }\`.
+- **v1.9.0** — *Breaking*: core moves to NestJS 11 (\`^11.2.14\`), Express 5 and \`@nestjs/swagger\` 11. Upgrade every \`@nestjs/*\` package together with the MBC packages and confirm a single 11.x with \`npm ls @nestjs/core\` (a leftover NestJS 10 fails at startup); name Express 5 wildcard routes (\`*splat\`), update \`@types/express\` to v5, and use \`selfRequired: false\` on optional \`type: 'object'\` Swagger properties. Without opt-in, \`CommandService.updateTtl()\` uses \`UpdateItem\` (needs \`dynamodb:UpdateItem\`) and \`MasterSettingService.checkExistCode()\` matches the setting sort key.
 
 For the full instructions on any of the above, open the \`mbc-migrate\` skill and read the matching \`### <version>\` section.
 

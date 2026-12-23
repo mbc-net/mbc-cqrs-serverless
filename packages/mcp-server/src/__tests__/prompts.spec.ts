@@ -122,6 +122,21 @@ describe('MCP Prompts', () => {
         )
         expect((assistantMessage?.content as any).text).toContain('Migration')
       })
+
+      it('should list v1.8.4, v1.8.5 and v1.9.0 among high-impact versions', () => {
+        const result = handlePromptGet('migration_guide', {
+          from_version: '1.8.0',
+          to_version: '1.9.0',
+        })
+        const text = (
+          result.messages.find((m) => m.role === 'assistant')?.content as any
+        ).text
+        expect(text).toContain('v1.0.x → v1.9.0')
+        expect(text).toContain('- **v1.8.4** —')
+        expect(text).toContain('- **v1.8.5** —')
+        expect(text).toContain('- **v1.9.0** —')
+        expect(text).toContain('NestJS 11')
+      })
     })
 
     describe('unknown prompt', () => {
