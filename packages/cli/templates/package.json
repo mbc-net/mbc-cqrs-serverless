@@ -5,6 +5,7 @@
   "author": "",
   "private": true,
   "license": "UNLICENSED",
+  "packageManager": "npm@10.9.11",
   "main": "./dist/main.js",
   "scripts": {
     "postinstall": "prisma generate",
@@ -48,7 +49,7 @@
     "@golevelup/ts-jest": "^0.6.1",
     "@mbc-cqrs-serverless/cli": "",
     "@nestjs/cli": "^11.0.11",
-    "@nestjs/common": "^10.3.0",
+    "@nestjs/common": "10.4.16",
     "@nestjs/core": "^10.3.0",
     "@nestjs/schematics": "^10.0.3",
     "@nestjs/swagger": "^7.1.17",
@@ -103,7 +104,8 @@
     "tsconfig-paths": "4.2.0",
     "typescript": "^5.3.3",
     "ulid": "^2.3.0",
-    "webpack": "^5.105.0"
+    "webpack": "^5.105.0",
+    "simple-git": "file:vendor/serverless-dashboard-simple-git"
   },
   "optionalDependencies": {
     "@aws-sdk/client-dynamodb": "^3.981.0",
@@ -137,12 +139,27 @@
     "body-parser@2": "^2.4.0",
     "@angular-devkit/core": {
       "ajv": "^8.18.0",
-      "picomatch": "^4.0.4"
+      "picomatch@4": "^4.0.4"
     },
     "shell-quote": "^1.8.4",
     "uuid": "^11.1.1",
     "@aws-sdk/core": {
-      "fast-xml-parser": "^5.7.3"
+      "fast-xml-parser": "5.12.1"
+    },
+    "jsonpath": {
+      "underscore": "1.13.8"
+    },
+    "mailparser": {
+      "linkify-it@5": "5.0.4"
+    },
+    "@aws-sdk/xml-builder": {
+      "fast-xml-parser": "5.12.1"
+    },
+    "@serverless/platform-client": {
+      "adm-zip@0.5": "0.6.1"
+    },
+    "@serverless/dashboard-plugin": {
+      "simple-git": "$simple-git"
     }
   },
   "engines": {

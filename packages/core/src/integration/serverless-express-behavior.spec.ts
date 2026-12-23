@@ -7,7 +7,11 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import serverlessExpress, { getCurrentInvoke } from '@codegenie/serverless-express'
+import serverlessExpress, {
+  getCurrentInvoke,
+} from '@codegenie/serverless-express'
+import { Body, Controller, Module, Post } from '@nestjs/common'
+import { NestFactory } from '@nestjs/core'
 import express from 'express'
 
 describe('@codegenie/serverless-express Behavioral Tests', () => {
@@ -124,17 +128,60 @@ describe('@codegenie/serverless-express Behavioral Tests', () => {
       const body = JSON.parse(response.body)
       expect(body.message).toBe('Hello World')
     })
+  })
 
-    it('should return error status for non-existent routes', async () => {
-      const event = createApiGatewayEvent('GET', '/non-existent')
-      const ctx = createContext()
+  it('parses HTTP API v2 JSON requests and returns Nest 404 responses', async () => {
+    @Controller('fixture')
+    class FixtureController {
+      @Post()
+      echo(@Body() body: Record<string, string>) {
+        return body
+      }
+    }
 
-      const response = await invoke(handler, event, ctx)
+    @Module({ controllers: [FixtureController] })
+    class FixtureModule {}
 
-      // serverless-express returns 500 for unhandled routes without error middleware
-      // This documents the actual behavior
-      expect(response.statusCode).toBeGreaterThanOrEqual(400)
-    })
+    const app = await NestFactory.create(FixtureModule, { logger: false })
+    try {
+      app.use(express.json())
+      await app.init()
+      const handler = serverlessExpress({
+        app: app.getHttpAdapter().getInstance(),
+      })
+      const invokeHttpApi = (method: string, path: string, body?: string) =>
+        invoke(
+          handler,
+          {
+            version: '2.0',
+            routeKey: '$default',
+            rawPath: path,
+            rawQueryString: '',
+            headers: {
+              host: 'example.invalid',
+              'content-type': 'application/json',
+            },
+            requestContext: {
+              http: { method, path, sourceIp: '127.0.0.1' },
+              requestId: 'test-request-id',
+              stage: '$default',
+            },
+            body,
+            isBase64Encoded: false,
+          },
+          createContext(),
+        )
+
+      const post = await invokeHttpApi('POST', '/fixture', '{"name":"sample"}')
+      expect(post.statusCode).toBe(201)
+      expect(JSON.parse(post.body)).toEqual({ name: 'sample' })
+
+      const missing = await invokeHttpApi('GET', '/missing')
+      expect(missing.statusCode).toBe(404)
+      expect(JSON.parse(missing.body)).toMatchObject({ statusCode: 404 })
+    } finally {
+      await app.close()
+    }
   })
 
   describe('Resolution modes', () => {
@@ -355,8 +402,12 @@ describe('@codegenie/serverless-express Behavioral Tests', () => {
   describe('Response status codes', () => {
     it('should return correct status codes', async () => {
       const app = express()
-      app.get('/created', (req, res) => res.status(201).json({ status: 'created' }))
-      app.get('/accepted', (req, res) => res.status(202).json({ status: 'accepted' }))
+      app.get('/created', (req, res) =>
+        res.status(201).json({ status: 'created' }),
+      )
+      app.get('/accepted', (req, res) =>
+        res.status(202).json({ status: 'accepted' }),
+      )
       app.get('/no-content', (req, res) => res.status(204).end())
       app.get('/bad-request', (req, res) =>
         res.status(400).json({ error: 'Bad Request' }),
@@ -378,22 +429,39 @@ describe('@codegenie/serverless-express Behavioral Tests', () => {
       const ctx = createContext()
 
       expect(
-        (await invoke(handler, createApiGatewayEvent('GET', '/created'), ctx)).statusCode,
+        (await invoke(handler, createApiGatewayEvent('GET', '/created'), ctx))
+          .statusCode,
       ).toBe(201)
       expect(
-        (await invoke(handler, createApiGatewayEvent('GET', '/accepted'), ctx)).statusCode,
+        (await invoke(handler, createApiGatewayEvent('GET', '/accepted'), ctx))
+          .statusCode,
       ).toBe(202)
       expect(
-        (await invoke(handler, createApiGatewayEvent('GET', '/no-content'), ctx))
-          .statusCode,
+        (
+          await invoke(
+            handler,
+            createApiGatewayEvent('GET', '/no-content'),
+            ctx,
+          )
+        ).statusCode,
       ).toBe(204)
       expect(
-        (await invoke(handler, createApiGatewayEvent('GET', '/bad-request'), ctx))
-          .statusCode,
+        (
+          await invoke(
+            handler,
+            createApiGatewayEvent('GET', '/bad-request'),
+            ctx,
+          )
+        ).statusCode,
       ).toBe(400)
       expect(
-        (await invoke(handler, createApiGatewayEvent('GET', '/unauthorized'), ctx))
-          .statusCode,
+        (
+          await invoke(
+            handler,
+            createApiGatewayEvent('GET', '/unauthorized'),
+            ctx,
+          )
+        ).statusCode,
       ).toBe(401)
       expect(
         (await invoke(handler, createApiGatewayEvent('GET', '/forbidden'), ctx))
@@ -404,8 +472,13 @@ describe('@codegenie/serverless-express Behavioral Tests', () => {
           .statusCode,
       ).toBe(404)
       expect(
-        (await invoke(handler, createApiGatewayEvent('GET', '/server-error'), ctx))
-          .statusCode,
+        (
+          await invoke(
+            handler,
+            createApiGatewayEvent('GET', '/server-error'),
+            ctx,
+          )
+        ).statusCode,
       ).toBe(500)
     })
   })
@@ -482,7 +555,9 @@ describe('@codegenie/serverless-express Behavioral Tests', () => {
       // Headers may be in headers or multiValueHeaders depending on serverless-express version
       const hasCustomHeader =
         response.headers?.['x-custom-response'] === 'custom-value' ||
-        response.multiValueHeaders?.['x-custom-response']?.includes('custom-value')
+        response.multiValueHeaders?.['x-custom-response']?.includes(
+          'custom-value',
+        )
       expect(hasCustomHeader).toBe(true)
     })
   })

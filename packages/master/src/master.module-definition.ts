@@ -2,10 +2,13 @@ import { IDataSyncHandler } from '@mbc-cqrs-serverless/core'
 import { ConfigurableModuleBuilder, ModuleMetadata, Type } from '@nestjs/common'
 
 import { DatabaseProvider } from './helpers/database-provider'
+import type { MasterDataService } from './services/master-data.service'
 
 export const PRISMA_SERVICE = 'PrismaServiceInjectToken'
 
 export interface MasterModuleOptions {
+  /** Service subclass used by the built-in Master routes and copy task. */
+  masterDataService?: Type<MasterDataService>
   enableController?: boolean
   dataSyncHandlers?: Type<IDataSyncHandler>[]
   prismaService?: Type<any>
@@ -30,6 +33,8 @@ export interface MasterModuleOptions {
 
 export interface MasterModuleAsyncOptions
   extends Pick<ModuleMetadata, 'imports'> {
+  /** Service subclass used by the built-in Master routes and copy task. */
+  masterDataService?: Type<MasterDataService>
   enableController?: boolean
   dataSyncHandlers?: Type<IDataSyncHandler>[]
   tableName?: string

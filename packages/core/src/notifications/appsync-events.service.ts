@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto'
 
 import { Sha256 } from '@aws-crypto/sha256-js'
 import { defaultProvider } from '@aws-sdk/credential-provider-node'
-import { Logger } from '@nestjs/common'
+import { Logger, Optional } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { HttpRequest } from '@smithy/protocol-http'
 import { SignatureV4 } from '@smithy/signature-v4'
 import fetch from 'node-fetch'
 
 import { NotificationTransport } from '../decorators'
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 import { INotification } from '../interfaces'
 import { NotificationTransports } from './enums'
 import { INotificationTransport } from './interfaces'
@@ -28,7 +29,10 @@ export class AppSyncEventsService implements INotificationTransport {
   private readonly namespace: string
   private readonly signer: SignatureV4 | undefined
 
-  constructor(private readonly config: ConfigService) {
+  constructor(
+    private readonly config: ConfigService,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
+  ) {
     const endpoint = config.get<string>('APPSYNC_EVENTS_ENDPOINT')
     this.namespace = config.get<string>('APPSYNC_EVENTS_NAMESPACE') ?? 'default'
 
@@ -67,12 +71,28 @@ export class AppSyncEventsService implements INotificationTransport {
    */
   async sendMessage(notification: INotification): Promise<void> {
     if (!this.url || !this.signer) {
-      this.logger.warn('APPSYNC_EVENTS_ENDPOINT not set, skipping')
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('warn', {
+          component: 'notification',
+          operation: 'notify',
+          outcome: 'skipped',
+        })
+      } else {
+        this.logger.warn('APPSYNC_EVENTS_ENDPOINT not set, skipping')
+      }
       return
     }
 
     const channel = this.resolveChannel(notification)
-    this.logger.debug(`sendMessage:: channel=${channel}`)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'notification',
+        operation: 'notify',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug(`sendMessage:: channel=${channel}`)
+    }
 
     await this.postToChannel(channel, notification)
   }
@@ -131,7 +151,15 @@ export class AppSyncEventsService implements INotificationTransport {
       )
     }
 
-    this.logger.debug(`sendMessage:: published successfully to ${channel}`)
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'notification',
+        operation: 'notify',
+        outcome: 'completed',
+      })
+    } else {
+      this.logger.debug(`sendMessage:: published successfully to ${channel}`)
+    }
   }
 
   /**

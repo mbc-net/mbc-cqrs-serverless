@@ -1,4 +1,11 @@
-import { Body, Controller, Logger, Post, UseFilters } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Logger,
+  Optional,
+  Post,
+  UseFilters,
+} from '@nestjs/common'
 import { ApiExcludeController } from '@nestjs/swagger'
 import {
   DynamoDBStreamEvent,
@@ -8,24 +15,37 @@ import {
   SQSEvent,
 } from 'aws-lambda'
 
+import { DiagnosticLogService } from '../diagnostics/diagnostic-log.service'
 import { EventSourceException } from '../exceptions'
 import { EventSourceExceptionFilter } from '../filters'
 import { StepFunctionsEvent } from '../interfaces'
 import { EventService } from './event.services'
 
 @Controller()
-@UseFilters(new EventSourceExceptionFilter())
+@UseFilters(EventSourceExceptionFilter)
 @ApiExcludeController()
 export class EventController {
   private readonly logger = new Logger(EventController.name)
 
-  constructor(private readonly eventService: EventService) {}
+  constructor(
+    private readonly eventService: EventService,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
+  ) {}
 
   @Post('sns')
   async handleSnsEvent(@Body() event: SNSEvent) {
     try {
       return await this.eventService.handleSnsEvent(event)
     } catch (error) {
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('error', {
+          component: 'event',
+          operation: 'dispatch',
+          outcome: 'failed',
+          errorCategory: 'unexpected',
+        })
+        throw new EventSourceException(new Error('Event processing failed'))
+      }
       this.logger.error(error)
       throw new EventSourceException(error as Error)
     }
@@ -36,6 +56,15 @@ export class EventController {
     try {
       return await this.eventService.handleSqsEvent(event)
     } catch (error) {
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('error', {
+          component: 'event',
+          operation: 'dispatch',
+          outcome: 'failed',
+          errorCategory: 'unexpected',
+        })
+        throw new EventSourceException(new Error('Event processing failed'))
+      }
       this.logger.error(error)
       throw new EventSourceException(error as Error)
     }
@@ -46,6 +75,15 @@ export class EventController {
     try {
       return await this.eventService.handleDynamoDBEvent(event)
     } catch (error) {
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('error', {
+          component: 'event',
+          operation: 'dispatch',
+          outcome: 'failed',
+          errorCategory: 'unexpected',
+        })
+        throw new EventSourceException(new Error('Event processing failed'))
+      }
       this.logger.error(error)
       throw new EventSourceException(error as Error)
     }
@@ -56,6 +94,15 @@ export class EventController {
     try {
       return await this.eventService.handleEventBridgeEvent(event)
     } catch (error) {
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('error', {
+          component: 'event',
+          operation: 'dispatch',
+          outcome: 'failed',
+          errorCategory: 'unexpected',
+        })
+        throw new EventSourceException(new Error('Event processing failed'))
+      }
       this.logger.error(error)
       throw new EventSourceException(error as Error)
     }
@@ -66,6 +113,15 @@ export class EventController {
     try {
       return await this.eventService.handleStepFunctionsEvent(event)
     } catch (error) {
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('error', {
+          component: 'event',
+          operation: 'dispatch',
+          outcome: 'failed',
+          errorCategory: 'unexpected',
+        })
+        throw new EventSourceException(new Error('Event processing failed'))
+      }
       this.logger.error(error)
       throw new EventSourceException(error as Error)
     }
@@ -76,6 +132,15 @@ export class EventController {
     try {
       return await this.eventService.handleS3Event(event)
     } catch (error) {
+      if (this.diagnosticLog?.enabled === true) {
+        this.diagnosticLog.emit('error', {
+          component: 'event',
+          operation: 'dispatch',
+          outcome: 'failed',
+          errorCategory: 'unexpected',
+        })
+        throw new EventSourceException(new Error('Event processing failed'))
+      }
       this.logger.error(error)
       throw new EventSourceException(error as Error)
     }

@@ -2825,6 +2825,29 @@ describe('MasterSettingService read access', () => {
     const { service } = await build(appA)
     expect(await service.checkExistCode('S1', ctx, opts)).toBe(true)
   })
+
+  it('matches the base setting key exactly, not a legacy truncated code', async () => {
+    // Rows projected by older handlers carry masterCode 'USER' for USER#u1#S1.
+    const { service, prisma } = await build(appA)
+    await service.checkExistCode('USER', ctx, opts)
+    expect(prisma.master.findFirst.mock.calls[0][0].where).toMatchObject({
+      sk: 'MASTER_SETTING#USER',
+    })
+    expect(prisma.master.findFirst.mock.calls[0][0].where).not.toHaveProperty(
+      'masterCode',
+    )
+  })
+
+  it.each(['USER#u1#S1', 'GROUP#g1#S1', 'S1@1'])(
+    'does not probe personal rows or invalid codes (%s)',
+    async (code) => {
+      // The RDS projection keeps full composite codes in masterCode, so only
+      // a single key segment may be matched against base settings.
+      const { service, prisma } = await build(appA)
+      expect(await service.checkExistCode(code, ctx, opts)).toBe(false)
+      expect(prisma.master.findFirst).not.toHaveBeenCalled()
+    },
+  )
 })
 
 describe('MasterSettingService copy access', () => {

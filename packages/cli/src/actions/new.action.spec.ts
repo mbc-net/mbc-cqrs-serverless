@@ -1,6 +1,12 @@
 import { execSync } from 'child_process'
 import { Command } from 'commander'
-import { copyFileSync, cpSync, mkdirSync } from 'fs'
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'fs'
 import path from 'path'
 
 import newAction, { exportsForTesting } from './new.action'
@@ -96,6 +102,84 @@ describe('newAction', () => {
       cwd: path.join(process.cwd(), projectName),
     })
   })
+
+  it.each([10, 11])(
+    'aligns a generated app to Nest %i from the selected Core',
+    async (major) => {
+      const coreVersion = '1.2.3'
+      const range = `^${major}.2.14`
+      const directory = path.join(process.cwd(), 'nest-fixture')
+      const templateDependencies = {
+        '@nestjs/core': '^10.3.0',
+        '@nestjs/testing': '^10.3.0',
+      }
+      const dependencyLookup = {
+        '@nestjs/core': range,
+        '@nestjs/common': range,
+        '@nestjs/platform-express': range,
+        '@nestjs/swagger': '^11.4.8',
+      }
+      mockExecSync.mockImplementation((command) => {
+        if (command.includes('dependencies --json'))
+          return Buffer.from(JSON.stringify(dependencyLookup))
+        return Buffer.from(coreVersion)
+      })
+      const fileReader = jest.mocked(readFileSync)
+      fileReader
+        .mockImplementationOnce(() => JSON.stringify({ version: coreVersion }))
+        .mockImplementationOnce(() => JSON.stringify({ version: coreVersion }))
+        .mockImplementationOnce(() =>
+          JSON.stringify({
+            dependencies: {},
+            devDependencies: templateDependencies,
+          }),
+        )
+      if (major === 11) {
+        fileReader.mockImplementationOnce(() =>
+          JSON.stringify({
+            packages: {
+              'node_modules/@nestjs/core': { version: '10.4.4' },
+              'node_modules/jest': { version: '29.7.0' },
+            },
+          }),
+        )
+      }
+
+      await newAction('nest-fixture', {}, mockCommand)
+
+      expect(mockExecSync).toHaveBeenCalledWith(
+        `npm view @mbc-cqrs-serverless/core@${coreVersion} dependencies --json`,
+        { encoding: 'utf8' },
+      )
+      const writes = jest.mocked(writeFileSync).mock.calls
+      const manifest = JSON.parse(
+        String(
+          writes.find(
+            ([file]) => file === path.join(directory, 'package.json'),
+          )?.[1],
+        ),
+      )
+      expect(manifest.dependencies['@mbc-cqrs-serverless/core']).toBe(
+        coreVersion,
+      )
+      const lockWrite = writes.find(
+        ([file]) => file === path.join(directory, 'package-lock.json'),
+      )
+      if (major === 11) {
+        expect(manifest.devDependencies).toMatchObject({
+          ...dependencyLookup,
+          '@nestjs/testing': range,
+          '@types/express': '^5.0.6',
+        })
+        expect(JSON.parse(String(lockWrite?.[1])).packages).toEqual({
+          'node_modules/jest': { version: '29.7.0' },
+        })
+      } else {
+        expect(manifest.devDependencies).toMatchObject(templateDependencies)
+        expect(lockWrite).toBeUndefined()
+      }
+    },
+  )
 
   it('should throw an error for an invalid version', async () => {
     const projectName = 'test-project'

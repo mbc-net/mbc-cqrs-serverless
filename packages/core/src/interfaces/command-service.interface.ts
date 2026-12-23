@@ -68,10 +68,11 @@ export interface ICommandService {
   ): Promise<CommandModel>
 
   /**
-   * Update the ttl for the previous command.
+   * Update the ttl for the previous command. Only its `ttl` attribute is
+   * written; its other attributes are not rewritten.
    *
    * @param {DetailKey} key - The primary and sort key details for the item.
-   * @returns {Promise<any | null>} A promise resolving to the result of the put operation, or `null` if the operation is not applicable.
+   * @returns {Promise<any | null>} A promise resolving to the previous command with its new `ttl`, or `null` if there is no previous command.
    */
   updateTtl(key: DetailKey): Promise<any | null>
 }

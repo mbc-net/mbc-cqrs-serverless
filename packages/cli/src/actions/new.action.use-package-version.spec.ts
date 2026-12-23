@@ -1,5 +1,10 @@
-import { faker } from '@faker-js/faker'
-import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'fs'
+import {
+  copyFileSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'fs'
 import { tmpdir } from 'os'
 import path from 'path'
 
@@ -60,10 +65,23 @@ describe('usePackageVersion', () => {
   })
 
   it('it should update name', () => {
-    const name = faker.word.sample()
+    const name = 'my-new-project'
     usePackageVersion(destDir, packageVersion, name)
     const tplPackageJson = JSON.parse(readFileSync(fname).toString())
 
     expect(name).toBe(tplPackageJson.name)
+  })
+
+  // The template pins "packageManager" only so Dependabot writes lockfiles
+  // with npm 10; scaffolded projects choose their own npm.
+  it('it should remove packageManager', () => {
+    const tpl = JSON.parse(readFileSync(fname).toString())
+    tpl.packageManager = 'npm@10.9.11'
+    writeFileSync(fname, JSON.stringify(tpl, null, 2))
+
+    usePackageVersion(destDir, packageVersion)
+    const tplPackageJson = JSON.parse(readFileSync(fname).toString())
+
+    expect(tplPackageJson).not.toHaveProperty('packageManager')
   })
 })

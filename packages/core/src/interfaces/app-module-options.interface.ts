@@ -13,6 +13,24 @@ import { EnvironmentVariables } from '../env.validation'
  * })
  */
 export interface AppModuleOptions {
+  /**
+   * SDK core diagnostic logs only; operational wire payloads are unchanged.
+   * Logs become fixed metadata records. Any other message passed to the Nest
+   * logger, including an application's `Logger.error(...)`, is redacted to
+   * `application/log/unknown` at its original level: its text, error and
+   * stack are not written. `AppModule.forRoot` installs this logger as Nest's
+   * process-wide logger, so it also applies when Nest is started without
+   * `createHandler`; a `logger` passed to `NestFactory` replaces it. Being
+   * process-wide, it also replaces the logger of any other Nest app already
+   * running in the same process.
+   */
+  diagnosticLogPrivacy?: 'metadata-only-v1'
+  /**
+   * Core-command SNS alarm bodies only; requires diagnosticLogPrivacy. Task
+   * alarms use TaskModule's own `alarmMessagePrivacy`. Import alarms are not
+   * covered yet and still carry keys and error details on the same topic.
+   */
+  alarmMessagePrivacy?: 'metadata-only-v1'
   /** The root NestJS module class */
   rootModule: any
   /** Optional custom environment variables class for validation */

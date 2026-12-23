@@ -1,8 +1,9 @@
-import { Logger, OnModuleInit } from '@nestjs/common'
+import { Logger, OnModuleInit, Optional } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { ModuleRef } from '@nestjs/core'
 
 import { EventHandler, NOTIFICATION_TRANSPORT_METADATA } from '../../decorators'
+import { DiagnosticLogService } from '../../diagnostics/diagnostic-log.service'
 import { IEventHandler, INotification } from '../../interfaces'
 import { parseNotificationTransports } from '../../notification-env.validation'
 import { ExplorerService } from '../../services'
@@ -21,6 +22,7 @@ export class NotificationEventHandler
     private readonly moduleRef: ModuleRef,
     private readonly explorerService: ExplorerService,
     private readonly config: ConfigService,
+    @Optional() private readonly diagnosticLog?: DiagnosticLogService,
   ) {
     this.activeTransportNames = parseNotificationTransports(
       this.config.get<string>('NOTIFICATION_TRANSPORTS'),
@@ -28,7 +30,15 @@ export class NotificationEventHandler
   }
 
   onModuleInit() {
-    this.logger.debug('Finding notification transports from decorators')
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'notification',
+        operation: 'dispatch',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug('Finding notification transports from decorators')
+    }
 
     const { notificationTransports } =
       this.explorerService.exploreNotificationTransports()
@@ -54,17 +64,33 @@ export class NotificationEventHandler
       }
     }
 
-    this.logger.debug(
-      `Initialized active transports: [${[...this.transports.keys()].join(', ')}]`,
-    )
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'notification',
+        operation: 'dispatch',
+        outcome: 'completed',
+      })
+    } else {
+      this.logger.debug(
+        `Initialized active transports: [${[...this.transports.keys()].join(', ')}]`,
+      )
+    }
   }
 
   async execute(event: NotificationEvent): Promise<void> {
     const body: INotification = JSON.parse(event.body)
 
-    this.logger.debug(
-      `execute:: broadcasting via ${this.transports.size} transport(s)`,
-    )
+    if (this.diagnosticLog?.enabled === true) {
+      this.diagnosticLog.emit('debug', {
+        component: 'notification',
+        operation: 'dispatch',
+        outcome: 'started',
+      })
+    } else {
+      this.logger.debug(
+        `execute:: broadcasting via ${this.transports.size} transport(s)`,
+      )
+    }
 
     await Promise.all(
       [...this.transports.values()].map((t) => t.sendMessage(body)),

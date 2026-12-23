@@ -2,6 +2,8 @@ import {
   CommandService,
   DataService,
   DetailDto,
+  IInvoke,
+  INVOKE_CONTEXT,
   SearchDto,
 } from '@mbc-cqrs-serverless/core'
 import { SequencesService } from '@mbc-cqrs-serverless/sequence'
@@ -37,18 +39,22 @@ export class MasterController {
 
   @Post('/')
   async publishCommand(
+    @INVOKE_CONTEXT() invokeContext: IInvoke,
     @Body() masterDto: MasterCommandDto,
   ): Promise<MasterDataEntity> {
     this.logger.debug('cmd:', masterDto)
     this.logger.debug('commandService:' + this.commandService.tableName)
     if (masterDto.version === 0) {
-      const seqItem = await this.seqService.genNewSequence({
-        tenantCode: 'common',
-        typeCode: 'master',
-      })
-      masterDto.attributes.master['seq'] = seqItem.seq
+      const seqItem =
+        await this.seqService.generateSequenceItemWithProvideSetting(
+          { tenantCode: 'common', typeCode: 'master', format: '%%no%%' },
+          { invokeContext },
+        )
+      masterDto.attributes.master['seq'] = seqItem.no
     }
-    const item = await this.commandService.publish(masterDto)
+    const item = await this.commandService.publishAsync(masterDto, {
+      invokeContext,
+    })
     return new MasterDataEntity(item as MasterDataEntity)
   }
 

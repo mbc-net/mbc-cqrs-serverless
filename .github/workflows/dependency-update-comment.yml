@@ -16,7 +16,7 @@ jobs:
     if: github.event.workflow_run.event == 'pull_request'
     steps:
       - name: Download test results
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: dependency-test-results
           path: ./test-results/
@@ -43,6 +43,13 @@ jobs:
             const prNumber = parseInt(fs.readFileSync('./test-results/pr_number.txt', 'utf8').trim());
             const snapshotChanged = fs.readFileSync('./test-results/snapshot_changed.txt', 'utf8').trim() === 'true';
             const hasMajorUpdates = fs.readFileSync('./test-results/has_major_updates.txt', 'utf8').trim() === 'true';
+            // Written by newer runs only; older artifacts do not have it.
+            const analysisStatusFile = './test-results/analysis_status.txt';
+            const analysisStatus = fs.existsSync(analysisStatusFile)
+              ? fs.readFileSync(analysisStatusFile, 'utf8').trim()
+              : '';
+            const analysisFailed = analysisStatus === 'failed';
+            const analysisSkipped = analysisStatus === 'skipped';
             const workflowConclusion = '${{ github.event.workflow_run.conclusion }}';
 
             let body = '## Dependency Update Test Results\n\n';
@@ -65,7 +72,11 @@ jobs:
               body += '| API Snapshots | :white_check_mark: Unchanged |\n';
             }
 
-            if (hasMajorUpdates) {
+            if (analysisFailed) {
+              body += '\n> **Warning**: Dependency changes could not be compared with the base branch, so major version updates were not checked. See the [workflow run](${{ github.event.workflow_run.html_url }}) for details.\n';
+            } else if (analysisSkipped) {
+              body += '\n> **Note**: Dependency change analysis did not run because an earlier step failed, so major version updates were not checked.\n';
+            } else if (hasMajorUpdates) {
               body += '\n> **Note**: This PR contains major version updates. Please review carefully.\n';
             }
 

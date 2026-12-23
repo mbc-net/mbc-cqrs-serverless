@@ -45,6 +45,13 @@ describe('MasterBulkController', () => {
 
     const mockMasterDataService = {
       upsertBulk: jest.fn(),
+      prepareBulkKeys: jest.fn((dto) =>
+        dto.items.map((item) => {
+          assertValidSettingCode(item.settingCode)
+          if (item.code !== undefined) assertValidDataCode(item.code)
+          return item
+        }),
+      ),
     }
 
     const module: TestingModule = await Test.createTestingModule({
@@ -385,39 +392,36 @@ describe('MasterBulkController', () => {
         'a data settingCode MASTER_SETTING',
         { name: 'D', code: 'A', settingCode: 'MASTER_SETTING', attributes: {} },
       ],
-    ])(
-      'writes nothing when one item has %s',
-      async (_label, invalid) => {
-        // Like the real services: each one checks its own items, then writes them.
-        jest
-          .spyOn(settingService, 'upsertBulk')
-          .mockImplementation(async (dto) => {
-            dto.items.forEach((i) => assertValidSettingCode(i.code))
-            return dto.items as any
-          })
-        jest.spyOn(dataService, 'upsertBulk').mockImplementation(async (dto) => {
-          dto.items.forEach((i) => {
-            assertValidSettingCode(i.settingCode)
-            assertValidDataCode(i.code)
-          })
+    ])('writes nothing when one item has %s', async (_label, invalid) => {
+      // Like the real services: each one checks its own items, then writes them.
+      jest
+        .spyOn(settingService, 'upsertBulk')
+        .mockImplementation(async (dto) => {
+          dto.items.forEach((i) => assertValidSettingCode(i.code))
           return dto.items as any
         })
-        await expect(
-          controller.upsertBulk(
-            {
-              items: [
-                { name: 'S', code: 'S1', attributes: {} },
-                { name: 'D', code: 'C1', settingCode: 'S1', attributes: {} },
-                invalid,
-              ],
-            } as any,
-            mockInvokeContext,
-          ),
-        ).rejects.toThrow(BadRequestException)
-        expect(settingService.upsertBulk).not.toHaveBeenCalled()
-        expect(dataService.upsertBulk).not.toHaveBeenCalled()
-      },
-    )
+      jest.spyOn(dataService, 'upsertBulk').mockImplementation(async (dto) => {
+        dto.items.forEach((i) => {
+          assertValidSettingCode(i.settingCode)
+          assertValidDataCode(i.code)
+        })
+        return dto.items as any
+      })
+      await expect(
+        controller.upsertBulk(
+          {
+            items: [
+              { name: 'S', code: 'S1', attributes: {} },
+              { name: 'D', code: 'C1', settingCode: 'S1', attributes: {} },
+              invalid,
+            ],
+          } as any,
+          mockInvokeContext,
+        ),
+      ).rejects.toThrow(BadRequestException)
+      expect(settingService.upsertBulk).not.toHaveBeenCalled()
+      expect(dataService.upsertBulk).not.toHaveBeenCalled()
+    })
 
     it('should propagate service errors', async () => {
       const bulkDto = {

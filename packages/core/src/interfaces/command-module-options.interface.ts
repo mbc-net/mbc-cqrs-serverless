@@ -1,6 +1,8 @@
 import { Type } from '@nestjs/common'
 
+import { StrictInlineOptions } from '../data-store/strict-inline-options'
 import { IDataSyncHandler } from './data-sync-handler.interface'
+import { StrictPublicationRegistration } from './strict-publication-port.interface'
 
 /**
  * Configuration options for CommandModule.
@@ -13,6 +15,12 @@ import { IDataSyncHandler } from './data-sync-handler.interface'
  * })
  */
 export interface CommandModuleOptions {
+  /** Named publication-only graph beside this module's ordinary processor. */
+  strictPublication?: StrictPublicationRegistration
+  /** Opt-in strict transport for explicit-version publishAsync/getItem only. */
+  safety?: StrictInlineOptions
+  /** Domain-owned export; never export the bare DynamoDbService token. */
+  strictDataStoreToken?: symbol
   /** DynamoDB table name for command storage */
   tableName: string
   /** If true, skips errors from previous command versions */
