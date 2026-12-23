@@ -349,6 +349,43 @@ describe('Claude Code Skills', () => {
       expect(v180).toContain("WHERE sk LIKE '%@%'")
       expect(v180).toContain('npm ls @mbc-cqrs-serverless/master   # 1.8.0')
     })
+
+    it('should contain v1.8.2 to v1.8.5 migration guides', () => {
+      expect(content).toContain('### v1.8.1 → v1.8.2')
+      expect(content).toContain('### v1.8.2 → v1.8.3')
+      expect(content).toContain('### v1.8.3 → v1.8.4')
+      expect(content).toContain('### v1.8.4 → v1.8.5')
+      expect(content).toContain('| v1.8.3 | v1.8.4 | **Medium** |')
+      expect(content).toContain('| v1.8.5 | v1.8.5 | 10.x | 22.23.4+ |')
+      const v18x = content.slice(
+        content.indexOf('### v1.8.1 → v1.8.2'),
+        content.indexOf('### v1.8.5 → v1.9.0'),
+      )
+      expect(v18x).toContain('EXPLICIT_TENANT_SELECTION_CODES')
+      expect(v18x).toContain('consistentRead')
+      expect(v18x).toContain('GHSA-cqmq-8pr7-47f5')
+      expect(v18x).toContain('POST /api/directory/file/view')
+      expect(v18x).toContain('GHSA-gh25-vx8x-29r8')
+      expect(v18x).toContain('getTenantFileSizeSummary')
+    })
+
+    it('should contain v1.9.0 migration guide (NestJS 11)', () => {
+      expect(content).toContain('### v1.8.5 → v1.9.0')
+      expect(content).toContain('| v1.8.5 | v1.9.0 | **High** |')
+      expect(content).toContain('| v1.9.0 | v1.9.0 | 11.x | 22.23.4+ |')
+      const v190 = content.slice(
+        content.indexOf('### v1.8.5 → v1.9.0'),
+        content.indexOf('## Version Compatibility Matrix'),
+      )
+      expect(v190).toContain('npm ls @nestjs/core')
+      expect(v190).toContain('*splat')
+      expect(v190).toContain('@types/express@^5')
+      expect(v190).toContain('selfRequired: false')
+      expect(v190).toContain('updateTtl()')
+      expect(v190).toContain('dynamodb:UpdateItem')
+      expect(v190).toContain('checkExistCode')
+      expect(v190).toContain('diagnosticLogPrivacy')
+    })
   })
 
   describe('mbc-debug skill', () => {
