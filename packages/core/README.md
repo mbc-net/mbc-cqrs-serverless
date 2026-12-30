@@ -324,6 +324,21 @@ Deploy clients that omit `x-tenant-code` when no tenant is selected before enabl
 this setting on the server. An opted-in header from an eligible caller is always
 an explicit choice, including when their home tenant differs.
 
+## Lambda Handler
+
+`createHandler` returns the Lambda handler of the application, a `CoreHandler`:
+
+```typescript
+import { createHandler } from '@mbc-cqrs-serverless/core'
+
+import { AppModule } from './app.module'
+
+export const handler = createHandler({ rootModule: AppModule })
+```
+
+- **`handler.ready()`** returns a promise that resolves once the application has bootstrapped, and also when the application listens on a port outside Lambda. With `diagnosticLogPrivacy`, it rejects with a fixed error when bootstrap fails. Without it, a failed bootstrap still ends the process, as before.
+- **`writeSwaggerFile`** (default `true`) writes the generated OpenAPI document to `swagger.json` in the working directory when `NODE_ENV` is `local`. Set it to `false` for an additional handler, such as an MCP-only function, so that it does not overwrite the application's `swagger.json`. Swagger UI is set up either way.
+
 ## Environment Variables
 
 | Variable | Description | Default |
@@ -349,6 +364,7 @@ an explicit choice, including when their home tenant differs.
 | [@mbc-cqrs-serverless/tenant](https://www.npmjs.com/package/@mbc-cqrs-serverless/tenant) | Multi-tenancy support |
 | [@mbc-cqrs-serverless/import](https://www.npmjs.com/package/@mbc-cqrs-serverless/import) | Data import utilities |
 | [@mbc-cqrs-serverless/ui-setting](https://www.npmjs.com/package/@mbc-cqrs-serverless/ui-setting) | UI configuration |
+| [@mbc-cqrs-serverless/mcp](https://www.npmjs.com/package/@mbc-cqrs-serverless/mcp) | Embedded MCP endpoint (experimental) |
 
 ## Documentation
 

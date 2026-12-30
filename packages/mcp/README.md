@@ -4,7 +4,9 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-> **Experimental.** This release implements milestone 1 of the embedded MCP design: the `local` exposure, read-only tools and a principal provider interface. Do not deploy it to a public endpoint yet.
+> **Experimental.** This release implements part of the [embedded MCP design](https://mbc-cqrs-serverless.mbc-net.com/docs/embedded-mcp-design): the `local` exposure, read-only tools and the `AccessTokenPrincipalProvider` interface, which the application implements for its credentials. Do not deploy it to a public endpoint yet.
+>
+> This package is not [`@mbc-cqrs-serverless/mcp-server`](https://www.npmjs.com/package/@mbc-cqrs-serverless/mcp-server), the MCP server for development tools that runs on the developer's machine.
 
 Adds a [Model Context Protocol](https://modelcontextprotocol.io/) endpoint (revision 2026-07-28, Streamable HTTP, stateless) to an MBC CQRS Serverless application. The endpoint serves `server/discover`, `tools/list` and `tools/call` for the tools the application registers, and checks the caller's credential and current permissions on every request.
 
@@ -41,10 +43,16 @@ export const mcpOptions = defineMcpOptions(() => ({
 }))
 
 // app.module.ts
+import { McpModule } from '@mbc-cqrs-serverless/mcp'
+import { Module } from '@nestjs/common'
+
 @Module({ imports: [McpModule.register(mcpOptions)] })
 export class AppModule {}
 
 // main.ts (an MCP-only function)
+import { createHandler } from '@mbc-cqrs-serverless/core'
+import { createMcpHandler } from '@mbc-cqrs-serverless/mcp'
+
 export const handler = createMcpHandler(
   mcpOptions,
   createHandler({ rootModule: AppModule, writeSwaggerFile: false }),
@@ -52,19 +60,19 @@ export const handler = createMcpHandler(
 ```
 
 - **Tools** implement `McpToolDefinition`: a unique `name`, JSON schemas for input and output, `operation: 'read'`, `requiredScopes`, `requiredRoles`, `dataScopeKeys` and `handle(input, context)`. `handle` returns `{ ok: true, value }`, `{ ok: false, error: 'not_found' }` or `{ ok: false, error: 'invalid_input', message }`.
-- **The principal provider** maps the request's credential to an `AccessTokenPrincipal`, or returns `null` (401). It throws on a verifier outage (503). Only an explicit `null` restriction means "not narrowed".
-- **The role resolver** returns the caller's current membership and roles from the application's permission store on every request. It never reads roles from the token.
+- **The principal provider** implements `getPrincipal(request)`. It maps the request's credential to an `AccessTokenPrincipal`, or returns `null` (401). It throws on a verifier outage (503). A principal whose `audiences` do not include `audience` also receives 401. Only an explicit `null` restriction (`allowedTools`, `dataScope`) means "not narrowed".
+- **The role resolver** implements `resolveMembership(principal, tenantCode, projectCode)` and returns `{ member: false }` or `{ member: true, directRoles, groupRoles }` from the application's permission store on every request. It never reads roles from the token.
 - **Schemas** use JSON Schema 2020-12 with the standard formats, and the input schema must have `type: 'object'`. They are compiled in strict mode: an unknown keyword or format, any `x-*` keyword, and a `$schema` other than 2020-12 (for example draft-07 output of a schema generator) make the endpoint unavailable. Set `additionalProperties: false` in output schemas, so that a field the tool returns by mistake fails validation instead of reaching the client.
 - **`serverInfo`** defaults to this package's name and version. Set it explicitly in a bundled application, where the package's own `package.json` may not be found.
 - **Visibility:** services that tools, providers and resolvers inject must be exported by a module in `imports`. Providers of the root module are not visible to `McpModule`.
 
 ## Behaviour
 
-Each request goes through ingress (API ID and exact route), method (POST only), Origin, protocol headers and JSON-RPC checks, authentication, access checks, input validation, the tool, and output validation. Each step returns its own status and JSON-RPC error code, as listed in the design's Request handling table. The whole request has a deadline of `toolTimeoutMs` (default 20000 ms, from the time API Gateway received it). Past the deadline the endpoint returns 504, does not start the inner handler, and aborts `context.signal`.
+Each request goes through ingress (API ID and exact route), method (POST only), Origin, protocol headers and JSON-RPC checks, authentication, access checks, input validation, the tool, and output validation. Each step returns its own status and JSON-RPC error code, as listed in the design's [Request handling](https://mbc-cqrs-serverless.mbc-net.com/docs/embedded-mcp-design#request-handling) table. The whole request has a deadline of `toolTimeoutMs` (default 20000 ms, from the time API Gateway received it). If the deadline passes before the request enters NestJS, for example during a cold start, the wrapper returns 504 without calling the inner handler. If it passes later, the wrapper returns 504 and aborts `context.signal`; a tool keeps running unless it observes the signal.
 
 ## Limitations in this release
 
-- Only the `local` exposure is implemented. It requires a Lambda emulator, such as serverless-offline, that delivers API Gateway events with `requestContext.apiId`, and it refuses to start in a deployed function. `cloudfront` and `private-rest-api` fail the endpoint closed.
+- Only the `local` exposure is implemented. It requires a Lambda emulator, such as serverless-offline, that delivers API Gateway events with `requestContext.apiId`, and in a deployed function (where `AWS_LAMBDA_RUNTIME_API` is set) the options fail validation, so the wrapper answers 503 as described below. `cloudfront` and `private-rest-api` fail the endpoint closed.
 - **The MCP API serves only the MCP route.** From an API in `allowedApiIds`, every other path returns 404. Other APIs reach the application's other routes, but never the MCP route.
 - **Wrap only an MCP-only function.** When the options fail to evaluate or validate, the wrapper answers every HTTP event with 503 and throws for any other event. NestJS still starts.
 - **Global guards are not supported.** When the application registers an `APP_GUARD` or `useGlobalGuards`, the endpoint answers 503.
