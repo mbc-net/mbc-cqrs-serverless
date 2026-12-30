@@ -1,0 +1,232 @@
+# Embedded MCP module: milestone 1 implementation plan
+
+Status: plan, not yet approved or implemented. Created 2026-12-30.
+
+This plan covers the first milestone of the embedded MCP proposal in `docs/embedded-mcp-design.md` of the [mbc-cqrs-serverless-doc](https://github.com/mbc-net/mbc-cqrs-serverless-doc) repository. That milestone is acceptance step 1: the module, one read-only search tool, and `server/discover`, `tools/list` and `tools/call` authenticated by a personal access token (PAT). The plan adds a new package, `@mbc-cqrs-serverless/mcp`, and ships opt-in changes to `@mbc-cqrs-serverless/core` in the same release. Everything in this repository stays application-neutral. A consuming application integrates the package separately, in its own repository, and is out of scope here.
+
+## Assumptions
+
+- The test application in this repository uses a generic `notes` domain. It carries no application-specific names or behaviour.
+- Milestone 1 implements only the `local` exposure. `cloudfront` and `private-rest-api` get their types and an "unsupported in this release" configuration error. Verification therefore runs locally (serverless-offline); AWS deployment comes in a later milestone.
+- `defineMcpOptions`, `McpModule.register(): Promise<DynamicModule>` and `createMcpHandler(options, inner)` keep the shape given in the design, so later milestones do not break the public API.
+
+## Complexity
+
+High. The plan adds a new package and changes a public core type. The change also touches authentication and authorization.
+
+## Existing patterns to follow
+
+| Aspect | Pattern | Evidence |
+|---|---|---|
+| Naming | Packages are `@mbc-cqrs-serverless/<name>`; files are kebab-case, such as `<name>.module.ts` | `packages/task/src/task.module.ts` |
+| Module registration | `static register(...)` pushes controllers conditionally. Because the options here are a lazily evaluated reference (`McpOptionsRef`), the DynamicModule is written by hand instead of using ConfigurableModuleBuilder | `packages/task/src/task.module.ts:20-61`, `packages/sequence/src/sequence.module.ts:16-43` |
+| Package layout | `main: ./dist/index.js`, `files: ["dist", "!dist/tsconfig.tsbuildinfo"]`, core in `dependencies` (not peer), `engines.node >=22`, tsconfig extends `../../tsconfig.build.json` | `packages/task/package.json:2-49`, `packages/task/tsconfig.json` |
+| Error handling | Only exception filters exist; there is no shared HTTP error format (no existing pattern). To return the statuses in the design table, the module builds the JSON-RPC error body and HTTP status itself and writes them to `res` | `packages/core/src/filters/dynamodb-exception.filter.ts:59-` |
+| Logging | `new Logger(ClassName.name)`. When `diagnosticLogPrivacy` is on, emit only the fixed fields of `DiagnosticLogService.emit` | `packages/core/src/guard/roles.guard.ts:28`, `packages/core/src/bootstrap.ts:181-186` |
+| Tests | Unit tests sit next to sources as `src/**/*.spec.ts` (picked up by the root Jest). E2E tests live in `packages/<pkg>/test/*.e2e-spec.ts` with a dedicated Jest JSON; CI adds a `--scope` to `test:e2e-native` | root `package.json` `jest` block, `packages/task/test/jest-task-alarm-privacy.json`, `.github/workflows/ci-cd.yml:314` |
+| MCP SDK | Only the development stdio server uses `@modelcontextprotocol/sdk ^1.32.2`. There is no existing pattern for an embedded HTTP implementation (new approach proposed) | `packages/mcp-server/package.json:51` |
+
+## Phases
+
+### Phase 0: decide whether to use the MCP SDK (spike)
+
+| # | Files | Work | Reason | Depends on | Risk |
+|---|---|---|---|---|---|
+| 0-1 | Scratch only, not committed | Install `@modelcontextprotocol/server@2.6.0` and `@modelcontextprotocol/client` in a temporary directory and check five things against the real packages. (a) Are the 2026-07-28 request and result zod schemas (`server/discover`, `tools/list`, `tools/call`, `params._meta`) publicly exported? (b) Can `createMcpHandler({ responseMode: 'json', legacy: 'reject' })` return the design's statuses (403 + `-32602` for an unregistered tool, 404 + `-32601` for `initialize` carrying 2026-07-28 headers, 401 for unauthenticated `server/discover`)? (c) Can per-request credentials and an AbortSignal reach the handler? (d) With `versionNegotiation: { mode: { pin: '2026-07-28' } }`, is the client's first request `server/discover`? (e) Can a ts-jest (CommonJS) spec import both packages? (`npm view` shows a `require` entry with `.cjs` in `exports`.) | The SDK documentation says `legacy: 'reject'` answers `initialize` with 400 + `-32022`, which differs from the design's 404 + `-32601`. Decide from the real package, not the documentation, whether the HTTP layer can be delegated | none | medium |
+| 0-2 | `mbc-cqrs-serverless-doc/docs/embedded-mcp-design.md` and its ja/en translation JSON | Add one paragraph with the result at the end of "Protocol compliance", using the `{{…}}` placeholder format, add the same keys to both translation JSON files, and run the replacement procedure in that repository's CLAUDE.md. Rules: if (b) fails, the module implements the HTTP pipeline and JSON-RPC envelope checks itself; if (a) holds, `params` are validated with the SDK schemas; the (d) `Client` is always the e2e client | Record the decision | 0-1 | low |
+
+Later phases assume the outcome "(b) fails, (a) holds". If (a) also fails, step 2-4 validates `params` with ajv and JSON Schemas written from the design appendix instead. Only 2-4 changes.
+
+- **Requires**: nothing
+- **Provides**: the recorded decision and the final dependency list for `packages/mcp/package.json`: `@modelcontextprotocol/server` in `dependencies` (for `params` schemas), `@modelcontextprotocol/client` in `devDependencies`
+
+### Phase 1: opt-in core changes (`packages/core`)
+
+| # | Files | Work | Reason | Depends on | Risk |
+|---|---|---|---|---|---|
+| 1-0 | Working tree | Run `npm ci` and confirm with `npm ls` that `@nestjs/core` 11.2.14, `express` 5.x and `path-to-regexp` 8.x are installed | A stale `node_modules` (Nest 10, Express 4) does not match the lock file | none | low |
+| 1-1 | `packages/core/src/interfaces/core-handler.interface.ts` (new), `packages/core/src/interfaces/index.ts` | Define and export `type CoreHandler = ((event: any, context: Context) => Promise<any>) & { readonly ready: () => Promise<void> }`. `Handler` from `@types/aws-lambda` requires a third `callback` argument (`handler.d.ts:85-90`), so use a two-argument type | Public type used by the mcp package | none | low |
+| 1-2 | `packages/core/src/bootstrap.ts` | Make `createHandler` return `CoreHandler` with `ready()` on both the default and the privacy path. On the default path, replace the module-level `serverSubject` (`bootstrap.ts:24`) with a `ReplaySubject(1)` created per `createHandler` call; today a second call in the same process gets a handler that points at the first app. Applications that call it once see no change. Keep the bootstrap promise (`const boot = bootstrap(opts); boot.then((server) => serverSubject.next(server))`) and return `boot.then(() => undefined)` from `ready()`. **Milestone 1 does not change what happens when the default path fails to bootstrap**: a scan or DI failure still reaches `process.abort()` through Nest's default `abortOnError` (`bootstrap.ts:39`, `@nestjs/core/nest-factory.js:122-123`), and an `app.init()` failure still ends the process through the unhandled rejection of the `boot.then` chain. Both fail closed, and no 503 is returned. Catching bootstrap failure and returning 503 belongs to milestone 4. On the privacy path, `ready()` waits only for the current attempt (`let ready`) and never triggers a retry; if no server is produced it rejects with `Error('Core application bootstrap failed')`. Retries stay in the handler. `handler(event, context)` behaves as before | Lets the MCP wrapper wait for bootstrap until the deadline and return 504 without entering Nest once it passes (design "Readiness") | 1-1 | medium |
+| 1-3 | `packages/core/src/bootstrap.spec.ts` | Update the two source-regex tests to match the `const handlerFn = async (...) =>` form: `validPattern` at `:66-79` and `callbackPattern` at `:56-63` (otherwise the latter silently matches nothing). Add tests: `ready()` is pending before and resolved after bootstrap; on the privacy path a bootstrap failure rejects `ready()` and calling `ready()` does not add attempts; two `createHandler` calls each get their own app and `ready()`; `createHandler(...).length === 2`. A rejecting `ready()` on the default path is not tested in milestone 1, because it comes with an unhandled rejection that the test cannot catch and jest-circus fails the test; milestone 4 covers it | Keep existing tests meaningful and prove existing applications are unaffected | 1-2 | low |
+| 1-4 | `packages/core/src/interfaces/app-module-options.interface.ts`, `packages/core/src/bootstrap.ts`, `packages/core/src/swagger/write-swagger-document.ts` (new), specs | Add optional `writeSwaggerFile?: boolean` to `AppModuleOptions`. Move the `swagger.json` write chain (`import('fs')`, `import('prettier')`, formatting, `writeFileSync`; `bootstrap.ts:91-99`) into `writeSwaggerDocument(document)` in its own module, imported by `bootstrap.ts`, and call it only when `opts.writeSwaggerFile !== false`. Keep it fire-and-forget as today (awaiting it would make a write failure fail bootstrap). Swagger UI setup is unchanged; the default is unchanged. Tests: `jest.mock('./swagger/write-swagger-document')` (an intra-module call cannot be intercepted with `jest.spyOn`); per case call `createHandler`, `await handler.ready()`, then assert it was not called for `false` and called once when unset. A separate unit test for `writeSwaggerDocument` mocks `fs.writeFileSync` and checks that formatted JSON goes to `'swagger.json'`. Start the app with `NODE_ENV=local`, the required core env vars, and `AWS_LAMBDA_FUNCTION_*` set before `require` so `IS_LAMBDA_RUNNING` is true (otherwise `app.listen(3000)` runs; `bootstrap.ts:113-116`) | An MCP-only function started locally would overwrite a tracked `swagger.json` with MCP-only content. Applications that use real tables cannot avoid this by changing `NODE_ENV`, because it is also the table-name prefix (`dynamodb.service.ts:144`). The in-memory e2e in 3-2 can and does use `NODE_ENV=dev` | 1-2 | low |
+
+```typescript
+// packages/core/src/bootstrap.ts (default path, sketch)
+export function createHandler(opts: AppModuleOptions): CoreHandler {
+  const snapshot = snapshotCoreAlarmPrivacyOptions(opts)
+  if (snapshot.policy.enabled) {
+    // ...existing start / attempts / ready / handler body unchanged (only the handler retries)...
+    const handlerFn = async (event: any, context: Context) => { /* existing body */ }
+    return Object.assign(handlerFn, {
+      ready: async () => {
+        const { server } = await ready // wait for the current attempt; never retry
+        if (!server) throw new Error('Core application bootstrap failed')
+      },
+    })
+  }
+  const serverSubject = new ReplaySubject<Handler>(1) // one per call
+  const boot = bootstrap(opts)
+  boot.then((server) => serverSubject.next(server)) // unchanged (no catch)
+  const handlerFn = async (event: any, context: Context) => {
+    const server = await firstValueFrom(serverSubject)
+    return server(event, context, null)
+  }
+  return Object.assign(handlerFn, {
+    ready: () => boot.then(() => undefined), // rejects when bootstrap fails
+  })
+}
+```
+
+```typescript
+// packages/core/src/bootstrap.ts (swagger write, sketch)
+if (configService.get<Environment>('NODE_ENV') === Environment.Local) {
+  // ...SwaggerModule.setup unchanged...
+  if (opts.writeSwaggerFile !== false) {
+    void writeSwaggerDocument(document) // extracted write chain; still not awaited
+  }
+}
+```
+
+- **Requires**: nothing
+- **Provides**: `CoreHandler` (`packages/core/src/interfaces/core-handler.interface.ts`), `createHandler(opts: AppModuleOptions): CoreHandler` (`packages/core/src/bootstrap.ts`), `AppModuleOptions.writeSwaggerFile?: boolean`
+
+### Phase 2: the `@mbc-cqrs-serverless/mcp` package (`packages/mcp`)
+
+| # | Files | Work | Reason | Depends on | Risk |
+|---|---|---|---|---|---|
+| 2-1 | `packages/mcp/package.json`, `tsconfig.json`, `README.md`, `src/index.ts` (all new) | Create the package in the same shape as `packages/task`, at lerna's fixed version. `dependencies`: `@mbc-cqrs-serverless/core`, `ajv`, `path-to-regexp` (same version as Nest's Express), the SDK decided in phase 0. `devDependencies`: `@modelcontextprotocol/client`. `scripts`: `build` and `test:e2e-native` (`jest --config ./test/jest-e2e.json --runInBand`) | Picked up automatically by lerna and the `packages/*` workspace | 0-2, 1-1 | low |
+| 2-2 | `packages/mcp/src/interfaces/*.ts` (new) | Define the types from the design's "Provisional interfaces" and "access-token contract" as written: `McpModuleOptions`, `McpExposure`, `McpRequestContext`, `McpAccessPolicy`, `McpMembership`, `McpRoleResolver`, `McpToolDefinition`, `McpToolResult`, `McpToolDescriptor`, `AccessTokenPrincipal`, `AccessTokenPrincipalProvider`, `JsonSchema` | Keep the public API aligned with the design | 2-1 | low |
+| 2-3 | `packages/mcp/src/options/mcp-configuration.error.ts`, `validate-mcp-options.ts`, `define-mcp-options.ts` (new) | `McpConfigurationError` carries only a `rule` field and never includes configured values in its message. `validateMcpOptions(o): McpModuleOptions` throws it for: duplicate tool names; `operation !== 'read'`; empty `requiredScopes`; missing `roleResolver`; empty or blank `audience`; a `path` without `:tenantCode` or `:projectCode`; empty `allowedApiIds` or one containing an empty or non-string value; `requiredEndpointRoles` missing, empty or containing an empty string; `allowedOrigins` with `*`, wildcards or a non-`https` origin (`http` allowed only for `local`); missing or unknown `exposure`; `local` while `AWS_LAMBDA_RUNTIME_API` is set; `cloudfront` or `private-rest-api` (rule `exposure-not-supported-in-this-release`); `toolTimeoutMs` not an integer in 1000–22000; `LOG_LEVEL=debug` (serverless-express logs the raw event, including the PAT, only at `debug`, not at `verbose`; the adapter logger is milestone 4); `x-mcp-header` anywhere in an `inputSchema`. `defineMcpOptions(factory): McpOptionsRef` evaluates and validates the factory once on the first `resolve()` and memoizes both the result and any thrown error. The ref also holds package-internal state behind a non-exported symbol: `unavailableRule: string \| null` and `markUnavailable(rule)` | Design startup rules; unimplemented exposures fail closed | 2-2 | medium |
+| 2-4 | `packages/mcp/src/protocol/error-codes.ts`, `json-rpc.ts`, `headers.ts`, `methods.ts` (new) | `MCP_ERROR_CODES = { parse: -32700, invalidRequest: -32600, methodNotFound: -32601, invalidParams: -32602, internal: -32603, headerMismatch: -32020, accessDenied: -31001, unavailable: -31003, deadline: -31004 }`. Check in the design's order. (1) Request object: `jsonrpc === '2.0'`, `id` a string or integer; a batch array is `-32600`. (2) Headers: `MCP-Protocol-Version` other than `2026-07-28` is 400 with the supported list; `Mcp-Method` required, `Mcp-Name` also required for `tools/call`, Base64-decoded and compared with the body; mismatch is 400 + `-32020`. (3) Method: anything but `server/discover`, `tools/list`, `tools/call` is 404 + `-32601`; client notifications are accepted with 202 and ignored; a request method without `id` is 400 + `-32600`. (4) `params` validated with the phase 0 schemas; failure is 400 + `-32602`. `Mcp-Session-Id` is ignored | Meets "`initialize` with 2026-07-28 headers is 404 + `-32601`" and "`initialize` without `MCP-Protocol-Version` is 400" | 0-2, 2-2 | medium |
+| 2-5 | `packages/mcp/src/access/access-checker.ts` (new) | Implement design "Access checks" 1–4. (1) Token tenant/project restrictions against the URL; mismatch is 403 + `-31001`. (2) `roleResolver.resolveMembership`: not a member is 403 + `-31001`, an exception is 503 + `-31003`; `requiredEndpointRoles` is satisfied by a direct or group role, or by a direct `system_admin`. (3) Per tool: `allowedTools`, all `requiredScopes`, `dataScope` keys within `dataScopeKeys`, `requiredRoles`. (4) `accessPolicy`, if present, only after 1–3 pass; an exception is 500. Only an explicit `null` means "unrestricted"; `undefined`, empty arrays and empty objects are rejected with 401 before any check (an incomplete principal, per the design). Deep-freeze `McpRequestContext` except `signal` | Core of authorization; deny by default | 2-2 | high |
+| 2-6 | `packages/mcp/src/pipeline/mcp-request-pipeline.ts` (new) | Connect steps 2–8 inside Nest. Step 2: non-POST is 405. Step 3: if `Origin` is present it must match an `allowedOrigins` entry by scheme, host and port, else 403 + `-31001`. The module sends no CORS headers in milestone 1, but core creates the app with `cors: true` (`bootstrap.ts:38`), so responses carry `Access-Control-Allow-Origin: *` and OPTIONS preflight returns 204 before the controller; the POST Origin check still returns 403. Document this in the README as a known difference until milestone 2. Step 4: parse `Content-Type` as a media type (accept `application/json; charset=utf-8`); anything else is 400 + `-32600` (core registers `express.urlencoded` globally, so form bodies must not reach JSON-RPC checks); then the 2-4 checks. Step 5: `principalProvider.getPrincipal(req)` returning null, or `audiences` lacking `audience`, is 401; a provider exception is 503 + `-31003`. Step 6: the 2-5 checks. Step 7: validate input with ajv; failure is a tool result with `isError: true`; otherwise call `handle(input, context)`. Step 8: validate output; failure is 500 + `-32603`; success returns `structuredContent` plus one JSON text `content`; `not_found` gets fixed wording. `server/discover` returns `supportedVersions: ['2026-07-28']`, `capabilities.tools` and `_meta["io.modelcontextprotocol/serverInfo"]`, without listing tools. `tools/list` returns only permitted tools. Both carry cache hints (`ttlMs: 0`, private). `requestId` comes from the store (2-7 step 6). `serverInfo` comes from the optional `serverInfo: { name, version }`, defaulting to `{ name: 'mbc-cqrs-serverless-mcp', version: <package version> }`. `tools/call` on an unregistered or forbidden tool is 403 + `-32602`. Responses are always `Content-Type: application/json` | Centre of acceptance step 1 | 2-3, 2-4, 2-5 | high |
+| 2-7 | `packages/mcp/src/handler/invocation-store.ts`, `create-mcp-handler.ts` (new) | `createMcpHandler(ref: McpOptionsRef, inner: CoreHandler): CoreHandler`. (1) For HTTP events (REST proxy, v2.0, ALB) whose `requestContext.apiId` is not in `allowedApiIds` and whose path broadly matches the MCP route (ignoring case, empty segments and percent-encoding), return 404. (2) From an allowed API, a path that does not exactly match the MCP route is 404. (3) Deadline = `requestContext.timeEpoch` or `requestTimeEpoch` + `toolTimeoutMs`, using the wrapper's receive time if that is earlier. (4) Wait for `inner.ready()` until the deadline, attaching `.catch` first so a losing rejection is not unhandled; on deadline return 504 + `-31004` without calling `inner`; on rejection return 503 + `-31003`. (5) Re-check the deadline after `ready()` resolves and return 504 if it passed (requests whose deadline passes during bootstrap never reach Nest). Then, if the ref's `unavailableRule()` is set (global guard detected, 2-8), return 503 + `-31003`. (6) Enter the `AsyncLocalStorage` store `{ fromMcpApi: true, ref, requestId, deadline, signal }` (`requestId` = `context.awsRequestId`) and call `inner(event, context)` until the deadline; on deadline abort `signal` and return 504 + `-31004`. Attach `.catch` to the losing `inner` promise and log a late success as warn and a late failure as error (request id, step and exception class only, no message). With valid options, non-HTTP events go straight to `inner` without a mark. If option evaluation or validation fails, every HTTP event gets 503 + `-31003` and non-HTTP events throw, so the wrapper must only wrap an MCP-only function (design Deployment: the MCP function has no REST routes or event sources); the README states this. Exact route matching uses the same `path-to-regexp` settings as Nest's Express. The returned `ready` is `inner.ready` | Design step 1 and deadline; keeps existing REST APIs from reaching MCP | 1-1, 2-3 | high |
+| 2-8 | `packages/mcp/src/mcp-route.guard.ts`, `mcp-controller.factory.ts`, `mcp.module.ts` (new) | `McpRouteGuard` checks that the store's `fromMcpApi` is true, else 500 + `-32603` with an error log (a request that reached the MCP handler without the wrapper is a misconfiguration). It also checks that the injected `MCP_OPTIONS_REF` and the store's `ref` are the same reference, else 503 + `-31003` with error log `options-ref-mismatch` (design: a wrapper holding a different options object is a configuration error; without this check, global-guard detection could be bypassed through a different ref). Because this comparison runs inside Nest, if refs mismatch and a global guard also exists, that guard's response (e.g. 403) may come first instead of 503; no tool runs either way (fail closed). Document as a known difference. `createMcpController(path)` builds a class with `@Controller()`, `@All(path)` (so non-POST reaches the pipeline for the 405) and `@UseGuards(McpRouteGuard)`, passing `@Req()` and `@Res()` to the pipeline and tagging the handler with private-symbol metadata. `McpModule.register(ref): Promise<DynamicModule>` resolves immediately in milestone 1 (waiting for a bootstrap signal comes later). If `ref.resolve()` throws anything (not only `McpConfigurationError`, but also e.g. a missing-env error thrown by the factory; the design treats all as configuration errors), return an empty DynamicModule with no controllers or providers; Nest still boots and the wrapper, which memoized the same error, answers MCP with 503 + `-31003`. Otherwise include `McpGlobalGuardDetector`, which injects `ApplicationConfig` (registered in every module by Nest, `@nestjs/core/injector/module.js:131-134`) and `MCP_OPTIONS_REF`. In `onApplicationBootstrap`, if `getGlobalGuards().length + getGlobalRequestGuards().length > 0` (the scanner puts `APP_GUARD` in one of them, `scanner.js:453,461`), log `global-guard-not-supported-in-this-release` and call the ref's internal `markUnavailable(...)`. The wrapper checks this after `ready()` and before `inner` (global guards run before controller guards, so Nest cannot stop them; the wrapper must). The design fails bootstrap when a global guard sits outside the guard chain; milestone 1 limits this to failing MCP closed. Providers: tools, `principalProvider`, `roleResolver`, `accessPolicy`, `McpRequestPipeline`, `AccessChecker`, `McpGlobalGuardDetector`, `{ provide: MCP_OPTIONS_REF, useValue: ref }`; imports: `options.imports`. Services injected by tools, providers and resolvers must be exported from modules in `options.imports` (a parent module's providers are not visible to the child `McpModule`); the README states this. Core's `RouterModule` adds `/api` only to the root module (`@nestjs/core/router/router-module.js:49-58`), so register `path: 'api/:tenantCode/projects/:projectCode/mcp'` as is. The global guard chain is out of scope for this phase | Design registration API with a dynamic path | 2-6, 2-7 | medium |
+
+```typescript
+// packages/mcp/src/options/define-mcp-options.ts
+const REF = Symbol('McpOptionsRef')
+export const MCP_REF_INTERNAL = Symbol('McpOptionsRefInternal') // package-internal; not exported from index.ts
+export interface McpOptionsRef {
+  readonly [REF]: true
+  resolve(): McpModuleOptions
+  readonly [MCP_REF_INTERNAL]: { unavailableRule(): string | null; markUnavailable(rule: string): void }
+}
+export function defineMcpOptions(factory: () => McpModuleOptions): McpOptionsRef {
+  let state: { ok: true; value: McpModuleOptions } | { ok: false; error: unknown } | undefined
+  let unavailable: string | null = null
+  return Object.freeze({
+    [REF]: true as const,
+    [MCP_REF_INTERNAL]: Object.freeze({
+      unavailableRule: () => unavailable,
+      markUnavailable: (rule: string) => { unavailable ??= rule },
+    }),
+    resolve() {
+      if (!state) {
+        try { state = { ok: true, value: validateMcpOptions(factory()) } }
+        catch (error) { state = { ok: false, error } } // memoize the error too
+      }
+      if (!state.ok) throw state.error
+      return state.value
+    },
+  })
+}
+
+// packages/mcp/src/handler/create-mcp-handler.ts (outline)
+export function createMcpHandler(ref: McpOptionsRef, inner: CoreHandler): CoreHandler {
+  const handlerFn = async (event: any, context: Context) => {
+    let options: McpModuleOptions
+    try { options = ref.resolve() } catch { return configurationFailure(event) } // HTTP: 503 / -31003; otherwise throw
+    const http = classifyHttpEvent(event) // 'rest' | 'v2' | 'alb' | null
+    if (!http) return inner(event, context)
+    const ingress = checkIngress(event, http, options) // { ok: false, response } | { ok: true, isMcp }
+    if (!ingress.ok) return ingress.response
+    if (!ingress.isMcp) return inner(event, context)
+    const deadline = computeDeadline(event, http, options.toolTimeoutMs ?? 20000)
+    const ready = settleBefore(deadline, inner.ready()) // 'ok' | 'timeout' | 'failed'; loser already caught
+    if ((await ready) === 'timeout') return deadlineResponse()   // 504 / -31004, inner not called
+    if ((await ready) === 'failed') return unavailableResponse() // 503 / -31003
+    if (deadline.passed()) return deadlineResponse()             // re-check right after bootstrap
+    if (ref[MCP_REF_INTERNAL].unavailableRule()) return unavailableResponse() // global guard detected
+    return invocationStore.run({ fromMcpApi: true, ref, requestId: context.awsRequestId, deadline: deadline.at, signal: deadline.signal }, () =>
+      settleBefore(deadline, inner(event, context), { onLate: logLateCompletion }).then((r) =>
+        r.kind === 'ok' ? r.value : (deadline.abort(), deadlineResponse()),
+      ),
+    )
+  }
+  return Object.assign(handlerFn, { ready: inner.ready })
+}
+```
+
+- **Requires**: `CoreHandler` from phase 1 and the dependency decision from phase 0
+- **Provides**: `defineMcpOptions(factory): McpOptionsRef`, `McpModule.register(ref): Promise<DynamicModule>`, `createMcpHandler(ref, inner: CoreHandler): CoreHandler` and all 2-2 types, exported from `packages/mcp/src/index.ts`
+
+### Phase 3: tests and CI
+
+| # | Files | Work | Reason | Depends on | Risk |
+|---|---|---|---|---|---|
+| 3-1 | `packages/mcp/src/**/*.spec.ts` (new) | Unit tests. 2-3: each rule rejects. 2-4: every table row (missing and mismatched headers, `id: null` and `1.5`, batches, `initialize` 404 and 400). 2-5: `tenantCode`, `projectCode`, `allowedTools` or `dataScope` `undefined` gives 401; tenant/project mismatch; non-member; resolver exception gives 503; missing scope; `allowedTools`; direct `system_admin` vs group role; policy exception. 2-7: apiId mismatch 404; inexact path 404; non-HTTP events pass through; deadline during bootstrap gives 504 and `inner` is not called even if `ready()` later resolves; `ready()` rejection gives 503; `inner` rejecting after the deadline produces no unhandled rejection (do not use `process.on` in the test file, which is Jest's copy; jest-circus fails a test on an unhandled rejection, so a green test with a late-rejecting `inner` proves it, together with a spy confirming `logLateCompletion` ran from the wrapper's `.catch`); configuration errors give 503 for every HTTP event | Tests first (red → green) on the critical authorization paths | written before each of 2-3 to 2-7 | medium |
+| 3-2 | `packages/mcp/test/jest-e2e.json`, `test/fixtures/notes-app/*`, `test/mcp.e2e-spec.ts` (new) | The spec runs only under `test/jest-e2e.json` (the root `testRegex: .*\.spec\.ts$` does not match `*.e2e-spec.ts`). In `beforeAll`, first set every needed env var: `AWS_LAMBDA_FUNCTION_NAME`, `AWS_LAMBDA_FUNCTION_VERSION`, `AWS_LAMBDA_FUNCTION_MEMORY_SIZE` (`IS_LAMBDA_RUNNING` is fixed at load time, `packages/core/src/helpers/index.ts:12-15`); the core ConfigModule's required `NODE_ENV`, `APP_NAME`, `EVENT_SOURCE_DISABLED`, `LOG_LEVEL=info`, `ATTRIBUTE_LIMIT_SIZE`, `S3_BUCKET_NAME`, `SFN_COMMAND_ARN`, `SES_FROM_EMAIL` (`packages/core/src/env.validation.ts`); and `APPSYNC_ENDPOINT` (dummy URL), required when `NOTIFICATION_TRANSPORTS` is unset (`validateBuiltinNotificationTransportEnv`, `env.validation.ts:176`). Use a `NODE_ENV` other than `local` (`dev`), because `local` writes `swagger.json`. Then `require` core, the fixture and spy targets from the same registry (Jest registries are per test file; do not use `jest.isolateModules`). Restore env in `afterAll`. Build the anonymous `notes` app: `NotesModule` exporting an in-memory `NotesRepository`; an `AccessTokenPrincipalProvider` with a fixed token table; a `McpRoleResolver` with a mutable member table; a `search_notes` tool injecting `NotesRepository`. Pass `NotesModule` through `options.imports`, not the root module (to exercise the parent/child visibility pitfall). Create `createMcpHandler(ref, createHandler(...))` and connect the official `Client` with `versionNegotiation` pinned to 2026-07-28, replacing its transport `fetch` with a function that converts to an API Gateway v2 event and calls the handler. Verify: the first request is `server/discover`; `tools/list` and `tools/call` succeed; unauthenticated `server/discover` is 401; right after removing a token from the table (simulated revocation) both calls are 401; right after removing a member both are 403; a token marked expired in the fixture's token table makes both return 401; the provider is called once per request; resolver and handler contexts receive the verified principal; `McpRouteGuard` can read the store; GET is 405; a root module with an `APP_GUARD` makes MCP return 503 (with its own `defineMcpOptions` and `createHandler`, since a shared ref would turn the happy path into 503); a factory missing its API-id env var still boots Nest and MCP returns 503; passing different `defineMcpOptions` results to `createMcpHandler` and `McpModule.register` returns 503 and logs `options-ref-mismatch` | Reproduce acceptance step 1 in this repository without any application-specific code | 2-8 | high |
+| 3-3 | `.github/workflows/ci-cd.yml:314` | Add `--scope=@mbc-cqrs-serverless/mcp` | Run the e2e in CI | 3-2 | low |
+
+- **Requires**: everything from phase 2
+- **Provides**: `npx lerna run test:e2e-native --scope=@mbc-cqrs-serverless/mcp` and the root `npm run test:cov` both pass
+
+### Phase 4: documentation and release
+
+| # | Files | Work | Reason | Depends on | Risk |
+|---|---|---|---|---|---|
+| 4-1 | `packages/mcp/README.md`, `packages/core/README.md` | Document options, the `local`-only limitation, `ready()`, `writeSwaggerFile`, and known differences (CORS, ref mismatch with a global guard, bootstrap failure deferred to milestone 4), with `notes` examples | Public documentation is written in English | 3-2 | low |
+| 4-2 | `CHANGELOG.md` | Add to `Upgrade Notes`: `**core (additive):** createHandler returns CoreHandler with ready(); new option writeSwaggerFile` and `**mcp (new, experimental):** …` | Follow the existing format | 4-1 | low |
+| 4-3 | `mbc-cqrs-serverless-doc/docs/embedded-mcp-design.md` and its ja/en translation JSON | Add one sentence to "Design status": "Milestone 1 implemented (local exposure, read tools, PAT provider interface)", update placeholders and translations, and run the replacement procedure | Keep design and implementation in step | 4-1 | low |
+| 4-3b | npm settings (done by someone with npm rights, after approval) | Confirm with `npm view @mbc-cqrs-serverless/mcp` that the name is unused (unused as of 2026-12-30). CI publishes with OIDC only (`.github/workflows/ci-cd.yml:323,465-472`); check in the npm documentation whether OIDC alone can publish a package that does not exist yet. If not, publish `@mbc-cqrs-serverless/mcp@0.0.0` once with a token. A first publish always gets `latest` and it cannot be removed, so the `0.0.0` README says "placeholder" and the version is marked with `npm deprecate @mbc-cqrs-serverless/mcp@0.0.0 "placeholder"`. Then configure the trusted publisher (this repository's `ci-cd.yml`) | Avoid a half release where core publishes and mcp fails | 4-2 | medium |
+| 4-4 | Tagging | After merging to develop, pre-release with tag `v1.10.0-alpha.0`, only after approval | Consumers reference the package from npm | 4-3b | low |
+
+- **Requires**: phase 3 passing
+- **Provides**: `@mbc-cqrs-serverless/core@1.10.0-alpha.0` and `@mbc-cqrs-serverless/mcp@1.10.0-alpha.0` on npm
+
+## Test strategy
+
+- Unit: every branch of 2-3 to 2-7 (one per design table row), written first.
+- Integration: the `notes` e2e with the official client (3-2).
+- Browser E2E: not needed. Milestone 1 clients are CLIs and SDKs; Origin and CORS come later.
+
+## Success criteria
+
+- [ ] With the official client pinned to 2026-07-28, the first request is `server/discover`, and `tools/list` and `tools/call` succeed without falling back to `initialize`.
+- [ ] Unauthenticated `server/discover` is 401; `initialize` with 2026-07-28 headers is 404 + `-32601`; `initialize` without `MCP-Protocol-Version` is 400.
+- [ ] Right after revocation, `tools/list` and `tools/call` with the same token return 401 with no wait or retry.
+- [ ] Expired tokens and removed members are rejected on the next request.
+- [ ] One token verification per request, and resolver and handler contexts receive the verified principal.
+- [ ] Existing applications using `createHandler` behave as before (all existing core tests pass).
+- [ ] `inner` is never called after the deadline, and late rejections produce no unhandled rejection.
+- [ ] On configuration errors (including missing env vars) or a global guard, MCP returns 503 and Nest still boots.
+- [ ] On the privacy path (`diagnosticLogPrivacy` enabled), a bootstrap failure makes MCP return 503. A default-path bootstrap failure still ends the process, as today; milestone 4 handles it.
+- [ ] No code, test or README in this repository contains application-specific names or behaviour.
+
+## Risks and mitigations
+
+- The `AsyncLocalStorage` store might not propagate from serverless-express to the Nest handler: 3-2 first checks that `McpRouteGuard` reads the store. If it does not, pass the mark through a `WeakMap` keyed by the event from `getCurrentInvoke()`.
+- Deferring parts of the design (guard chain, body parser, audit log, CORS) might weaken safety assumptions: only the `local` exposure is implemented, and startup is refused when `AWS_LAMBDA_RUNTIME_API` is set. Nothing is deployed until later milestones are done.
+
+## Open questions
+
+1. **Phase 0 outcome**: if the SDK does not export its schemas, 2-4 switches to ajv with hand-written JSON Schemas. No other phase changes.
+2. **First npm publish** (4-3b): whether OIDC alone can publish a new package is not yet confirmed. If not, someone with npm rights must do the first publish with a token.
+3. **Pre-release tag**: `v1.10.0-alpha.0` is assumed (minor bump because core gains a public type). Approval is required before tagging.
+
+## Plan review
+
+- The plan was checked against the cited code before publication. Behaviour found to need larger core changes (bootstrap failure handling) was moved to milestone 4. Remaining open items are listed under Open questions.
+
+## Out of scope (later milestones, each with its own plan)
+
+- M2: steps 2 and 4 (own body parsing, `-32700` and 413, Origin and CORS responses, preflight)
+- M3: steps 3, 5, 6 and 7 (tenant and project isolation tests, token narrowing, self-service issuance, all startup rules)
+- M4: core guard chain, `rejectPaths`, the `AsyncLocalStorage` invocation context, the adapter logger, and bootstrap failure (step 8): `abortOnError: false` with a caught failure and 503 + `-31003` for functions using the MCP wrapper, a `McpModule.register` that waits for the bootstrap signal, an attempt time limit, and replacing the execution environment, as in the design's "Changes to the core bootstrap"
+- M5: failures, deadlines, metrics and the audit log (step 9)
+- M6: the administrator endpoint and `private-rest-api` (step 10)
+- M7: the `cloudfront` exposure, WAF, CDK constructs, and CLI templates (step 16, Deployment)
+- M8: moving the REST side to the token contract (steps 12–14)
+- M9: calling another API (step 11)
+- M10: Cognito resource binding (step 15)
