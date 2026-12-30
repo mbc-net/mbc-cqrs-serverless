@@ -210,7 +210,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 ### Upgrade Notes
 
 - **master (behaviour changes):** two copy fixes change behaviour for every application. Master
-  copy now reads data from the source setting's tenant instead of a hard-coded `meltec` tenant,
+  copy now reads data from the source setting's tenant instead of a hard-coded tenant,
   and it now copies sequences, which it never did because both keys were built from the target
   tenant. A target sequence behind the source jumps to the source's
   value; the write is conditional, so a target that issued numbers in the meantime is never moved
@@ -347,7 +347,7 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
   `MasterSettingService.createBulk` wrote its valid items while it rejected an invalid code, and
   `POST /api/master-bulk` wrote its settings before it rejected an invalid data `settingCode` or
   `code`; both now write nothing. ([#518](https://github.com/mbc-net/mbc-cqrs-serverless/pull/518))
-- **master:** master copy reads data from the source setting's tenant (was `meltec`).
+- **master:** master copy reads data from the source setting's tenant (was a hard-coded tenant).
   ([#518](https://github.com/mbc-net/mbc-cqrs-serverless/pull/518))
 - **master:** master copy compares and copies sequences with separate source and target keys.
   ([#518](https://github.com/mbc-net/mbc-cqrs-serverless/pull/518))

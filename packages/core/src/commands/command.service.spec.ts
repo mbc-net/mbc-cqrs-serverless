@@ -65,7 +65,7 @@ const config = {
   AWS_SECRET_ACCESS_KEY: 'local',
   AWS_DEFAULT_REGION: 'ap-northeast-1',
   NODE_ENV: 'local',
-  APP_NAME: 'suisss-recruit',
+  APP_NAME: 'demo',
 }
 
 describe('CommandService', () => {
