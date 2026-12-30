@@ -52,11 +52,11 @@ describe('bootstrap', () => {
          * https://docs.aws.amazon.com/lambda/latest/dg/nodejs-handler.html
          */
 
-        // Verify the signature of async function returned within createHandler
-        // Pattern: return async (event: any, context: Context, callback: Callback)
+        // Verify the signature of the async handler functions in createHandler
+        // Pattern: const handlerFn = async (event: any, context: Context, callback: Callback)
         // If this pattern exists, it's not compatible with Node.js 24
         const callbackPattern =
-          /return\s+async\s*\([^)]*callback[^)]*\)\s*=>/
+          /(?:return|=)\s*async\s*\([^)]*callback[^)]*\)\s*=>/
 
         const hasCallback = callbackPattern.test(bootstrapSource)
 
@@ -66,18 +66,16 @@ describe('bootstrap', () => {
 
       it('returned handler should only have event and context parameters', () => {
         /**
-         * Correct handler signature:
-         * return async (event: any, context: Context) => { ... }
+         * Correct handler signature, on both the default and the privacy path:
+         * const handlerFn = async (event: any, context: Context) => { ... }
          */
-
-        // Pattern: return async (event, context) => or similar
         const validPattern =
-          /return\s+async\s*\(\s*event\s*:\s*\w+\s*,\s*context\s*:\s*Context\s*\)\s*=>/
+          /const\s+handlerFn\s*=\s*async\s*\(\s*event\s*:\s*\w+\s*,\s*context\s*:\s*Context\s*\)\s*=>/g
 
-        const hasValidSignature = validPattern.test(bootstrapSource)
+        const matches = bootstrapSource.match(validPattern) ?? []
 
-        // Verify correct signature
-        expect(hasValidSignature).toBe(true)
+        // Verify correct signature on both paths
+        expect(matches).toHaveLength(2)
       })
 
       it('should not pass callback to serverlessExpress handler', () => {
@@ -87,7 +85,8 @@ describe('bootstrap', () => {
 
         // Pattern: server(event, context, callback)
         // If this pattern exists, it's wrong
-        const serverCallbackPattern = /server\s*\(\s*event\s*,\s*context\s*,\s*callback\s*\)/
+        const serverCallbackPattern =
+          /server\s*\(\s*event\s*,\s*context\s*,\s*callback\s*\)/
 
         const passesCallback = serverCallbackPattern.test(bootstrapSource)
 

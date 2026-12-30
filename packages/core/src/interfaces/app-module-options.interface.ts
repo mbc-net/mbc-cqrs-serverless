@@ -35,4 +35,12 @@ export interface AppModuleOptions {
   rootModule: any
   /** Optional custom environment variables class for validation */
   envCls?: ClassConstructor<EnvironmentVariables>
+  /**
+   * Whether to write the generated OpenAPI document to `swagger.json` in the
+   * working directory when `NODE_ENV` is `local`. Defaults to `true`. Set it to
+   * `false` for an additional handler, such as an MCP-only function, so that it
+   * does not overwrite the application's `swagger.json`. Swagger UI is set up
+   * either way.
+   */
+  writeSwaggerFile?: boolean
 }
