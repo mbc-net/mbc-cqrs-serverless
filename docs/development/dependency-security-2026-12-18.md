@@ -555,3 +555,10 @@ The package registry stack uses Sigstore to create signature verification polici
 - The MCP server entry point uses stdio. Its SDK also includes a Node HTTP transport backed by `@hono/node-server`. Added a loopback MCP initialization to the existing CI check and kept the existing Web Standard HTTP and schema tests. The expanded fixture passed with `1.19.14`.
 - Scoped the override to the MCP SDK and updated the workspace lockfile to `@hono/node-server@2.1.13`. This version satisfies the SDK's declared range and retains the MIT license. The expanded fixture passed on Node.js 22 and 24 after a clean install.
 - The production npm audit no longer reports `@hono/node-server`. Three Moderate entries remain for other packages, with zero High or Critical entries. All 283 MCP workspace tests passed with a writable npm cache, and the final diff review found no outstanding issues. The workspace override applies to this repository's installation.
+
+## js-yaml at the workspace root and in the CLI application template
+
+- The workspace pinned js-yaml to 4.3.2 through `overrides`, and the CLI application template declared `^4.3.2`. The production audit, which blocks CI, reported 4.3.2 as High for uncontrolled resource consumption, through `@nestjs/swagger`. [GHSA-2xrw-5p2q-h55j](https://github.com/advisories/GHSA-2xrw-5p2q-h55j)
+- Updated the workspace override to 4.3.3 and the template declaration to `^4.3.3`, and changed only the js-yaml entries in both lockfiles. 4.3.3 has the same `argparse` dependency and retains the MIT license.
+- A clean install resolved every js-yaml copy in the workspace to 4.3.3 without changing the lockfile. The workspace production audit reported zero vulnerabilities. The template production audit reported no High or Critical entries; four Moderate entries remain for other packages.
+- Built all 11 workspace packages. Jest reported 210 passing suites, 4,598 passing tests and 44 skipped tests.
