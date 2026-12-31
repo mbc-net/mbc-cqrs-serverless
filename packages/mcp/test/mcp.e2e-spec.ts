@@ -3,6 +3,7 @@
  * handler wrapped by createMcpHandler, through API Gateway v2 events.
  */
 import { randomUUID } from 'node:crypto'
+import { gzipSync } from 'node:zlib'
 
 import type { Type } from '@nestjs/common'
 
@@ -406,6 +407,73 @@ describe('protocol and ingress', () => {
       body: JSON.stringify(discover),
     })
     expect(response.status).toBe(404)
+  })
+
+  it('answers malformed JSON with a JSON-RPC parse error that does not quote the body', async () => {
+    const response = await fetchVia(handler)(MCP_URL, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'mcp-protocol-version': '2026-07-28',
+        'mcp-method': 'tools/list',
+        authorization: 'Bearer token-a',
+      },
+      body: '{"jsonrpc":"2.0","secret-fragment',
+    })
+    const text = await response.text()
+    expect(response.status).toBe(400)
+    expect(JSON.parse(text)).toEqual({
+      jsonrpc: '2.0',
+      id: null,
+      error: { code: -32700, message: 'Parse error' },
+    })
+    expect(text).not.toContain('secret-fragment')
+  })
+
+  /** A tools/list request whose body is gzip-compressed and base64-encoded. */
+  async function gzipListEvent(text: string) {
+    const event = await toEvent(
+      new Request(MCP_URL, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'content-encoding': 'gzip',
+          'mcp-protocol-version': '2026-07-28',
+          'mcp-method': 'tools/list',
+          authorization: 'Bearer token-a',
+        },
+        body: '',
+      }),
+    )
+    return {
+      ...event,
+      body: gzipSync(text).toString('base64'),
+      isBase64Encoded: true,
+    }
+  }
+
+  it('answers compressed malformed JSON with a parse error that does not quote the body', async () => {
+    const result = await handler(
+      await gzipListEvent('{"jsonrpc":"2.0","secret-fragment'),
+      lambdaContext(),
+    )
+    expect(result.statusCode).toBe(400)
+    expect(JSON.parse(result.body).error.code).toBe(-32700)
+    expect(result.body).not.toContain('secret-fragment')
+  })
+
+  it('serves a compressed request that core decodes', async () => {
+    grant('token-a')
+    fixture.state.members.set('user-1:T1:P1', {
+      directRoles: ['member'],
+      groupRoles: [],
+    })
+    const result = await handler(
+      await gzipListEvent(JSON.stringify(listTools)),
+      lambdaContext(),
+    )
+    expect(result.statusCode).toBe(200)
+    expect(Array.isArray(JSON.parse(result.body).result.tools)).toBe(true)
   })
 
   it('returns 404 for a variant of the MCP path', async () => {

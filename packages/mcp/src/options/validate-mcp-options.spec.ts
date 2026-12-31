@@ -72,6 +72,16 @@ describe('validateMcpOptions', () => {
       { path: 'api/:tenantCode/mcp' },
       'path-missing-tenant-or-project',
     ],
+    [
+      'path with :projectCode in an optional group',
+      { path: 'api/:tenantCode{/projects/:projectCode}/mcp' },
+      'path-missing-tenant-or-project',
+    ],
+    [
+      'path with :tenantCode twice',
+      { path: 'api/:tenantCode/projects/:projectCode/:tenantCode/mcp' },
+      'path-missing-tenant-or-project',
+    ],
     ['blank path', { path: ' ' }, 'path-invalid'],
     ['wildcard origin', { allowedOrigins: ['*'] }, 'allowed-origin-invalid'],
     [

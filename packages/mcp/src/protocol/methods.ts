@@ -21,8 +21,10 @@ export const SUPPORTED_METHODS: ReadonlySet<string> = new Set<McpMethod>([
 ])
 
 /**
- * Notifications that revision 2026-07-28 defines for clients on the
- * Streamable HTTP transport. They are accepted with 202 and ignored.
+ * Client notifications accepted with 202 and ignored. In revision 2026-07-28
+ * no core client notification is sent over Streamable HTTP (a client cancels
+ * by closing the stream), so this is only a tolerance for clients that still
+ * send `notifications/cancelled`. Any other notification is 404.
  */
 export const CLIENT_NOTIFICATIONS: ReadonlySet<string> = new Set([
   'notifications/cancelled',

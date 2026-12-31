@@ -11,7 +11,12 @@ import {
 import { McpConfigurationError } from '../options/mcp-configuration.error'
 import { DEFAULT_TOOL_TIMEOUT_MS } from '../options/validate-mcp-options'
 import { MCP_ERROR_CODES } from '../protocol/error-codes'
-import { createRouteMatcher, readHttpEvent } from './http-event'
+import {
+  checkJsonBody,
+  createRouteMatcher,
+  readHttpEvent,
+  requestBodyLimit,
+} from './http-event'
 import { invocationStore } from './invocation-store'
 
 const logger = new Logger('McpHandler')
@@ -24,7 +29,9 @@ type Settled<T> =
 /**
  * Waits for `promise` until `deadline` (epoch ms). A handler is attached to
  * `promise` first, so a rejection after the deadline is never unhandled;
- * `onLate` receives it instead.
+ * `onLate` receives it instead. A result that settles at or after the
+ * deadline counts as late even if the timer has not fired yet, for example
+ * because synchronous work blocked the event loop.
  */
 function settleBefore<T>(
   deadline: number,
@@ -48,6 +55,11 @@ function settleBefore<T>(
       }
       done = true
       clearTimeout(timer)
+      if (Date.now() >= deadline) {
+        resolve({ kind: 'timeout' })
+        onLate?.(result)
+        return
+      }
       resolve(result)
     }
     promise.then(
@@ -164,12 +176,6 @@ export function createMcpHandler(
       )
       return unavailable()
     }
-    if (Date.now() >= deadline) {
-      logger.error(
-        `MCP request ${requestId} exceeded the deadline at bootstrap`,
-      )
-      return deadlineExceeded()
-    }
     const unavailableRule = ref[MCP_REF_INTERNAL].unavailableRule()
     if (unavailableRule) {
       logger.error(
@@ -177,6 +183,33 @@ export function createMcpHandler(
       )
       return unavailable()
     }
+
+    // Core's body parser would reject these before the MCP controller, with
+    // a response that is not JSON-RPC and may quote the body.
+    const body = checkJsonBody(event, http.kind, requestBodyLimit())
+    // Checked after the body, so a slow check cannot pass the deadline
+    // unnoticed, and before its answer: past the deadline, every request
+    // gets 504.
+    if (Date.now() >= deadline) {
+      logger.error(
+        `MCP request ${requestId} exceeded the deadline before dispatch`,
+      )
+      return deadlineExceeded()
+    }
+    if (body === 'invalid-json')
+      return jsonRpcResponse(400, MCP_ERROR_CODES.parse, 'Parse error')
+    if (body === 'unsupported-charset')
+      return jsonRpcResponse(
+        400,
+        MCP_ERROR_CODES.invalidRequest,
+        'Invalid Request: Content-Type must be application/json',
+      )
+    if (body === 'not-a-container')
+      return jsonRpcResponse(
+        400,
+        MCP_ERROR_CODES.invalidRequest,
+        'Invalid request',
+      )
 
     const controller = new AbortController()
     const result = await invocationStore.run(

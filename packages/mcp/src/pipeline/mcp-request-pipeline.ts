@@ -69,9 +69,31 @@ function packageVersion(): string {
   }
 }
 
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === 'string' && value !== ''
+
+/**
+ * Serializes a tool's output once. Returns `undefined` when it cannot be
+ * serialized to a JSON value, such as for a cycle, a BigInt or `undefined`.
+ */
+function serializeOutput(
+  value: unknown,
+): { text: string; value: unknown } | undefined {
+  try {
+    const text = JSON.stringify(value)
+    if (typeof text !== 'string') return undefined
+    return { text, value: JSON.parse(text) }
+  } catch {
+    return undefined
+  }
+}
+
 /** Fixed text for a `not_found` tool result, so missing and out-of-scope records look the same */
 export const NOT_FOUND_MESSAGE = 'The requested record was not found.'
 const INVALID_INPUT_MESSAGE = 'The tool input is invalid.'
+
+/** The most `tools/list` policy checks that run at once */
+const MAX_CONCURRENT_POLICY_CHECKS = 8
 
 /** A pipeline step that ended the request */
 class StepResult {
@@ -171,7 +193,7 @@ export class McpRequestPipeline implements OnApplicationBootstrap {
   }
 
   private checkDeadline(invocation: McpInvocation, step: string) {
-    if (Date.now() < invocation.deadline) return
+    if (Date.now() < invocation.deadline && !invocation.signal.aborted) return
     this.logger.error(
       `MCP request ${invocation.requestId} exceeded the deadline at ${step}`,
     )
@@ -228,6 +250,14 @@ export class McpRequestPipeline implements OnApplicationBootstrap {
       return protocol.response
     }
     const { id, method, params } = protocol
+    // The options require both codes in the path; never authorize without them.
+    const { tenantCode, projectCode } = request.params ?? {}
+    if (!isNonEmptyString(tenantCode) || !isNonEmptyString(projectCode)) {
+      this.logger.error(
+        `MCP request ${invocation.requestId} rejected: route parameters missing`,
+      )
+      return errorResponse(500, id, MCP_ERROR_CODES.internal, 'Internal error')
+    }
 
     // Step 5: authentication
     const principal = await this.authenticate(request, invocation)
@@ -236,8 +266,8 @@ export class McpRequestPipeline implements OnApplicationBootstrap {
     // Step 6: authorization (and steps 7 and 8 for tools/call)
     const access = await this.checker.checkRequest(method, {
       requestId: invocation.requestId,
-      tenantCode: String(request.params.tenantCode),
-      projectCode: String(request.params.projectCode),
+      tenantCode,
+      projectCode,
       principal,
       signal: invocation.signal,
     })
@@ -379,12 +409,58 @@ export class McpRequestPipeline implements OnApplicationBootstrap {
     context: McpRequestContext,
     invocation: McpInvocation,
   ) {
-    const tools = []
-    for (const tool of this.registry.values()) {
-      if (!(await this.permitted(tool, id, context, invocation))) continue
-      const { name, description, inputSchema, outputSchema } = tool.descriptor
-      tools.push({ name, description, inputSchema, outputSchema })
+    this.checkDeadline(invocation, 'authorization')
+    const registered = [...this.registry.values()]
+    const permitted = registered.map(() => false)
+    // Up to MAX_CONCURRENT_POLICY_CHECKS checks run at once, so policy
+    // latency does not add up. None starts after the deadline or after a
+    // check failed; the first failure decides the response.
+    // The response does not wait for checks still running when one stops it.
+    let next = 0
+    let stop: { kind: 'deadline' } | McpAccessFailure | undefined
+    let stopped: () => void = () => undefined
+    const stopping = new Promise<void>((resolve) => (stopped = resolve))
+    const worker = async () => {
+      while (stop === undefined && next < registered.length) {
+        if (Date.now() >= invocation.deadline || invocation.signal.aborted) {
+          stop = { kind: 'deadline' }
+          stopped()
+          return
+        }
+        const index = next++
+        const result = await this.checker.canUseTool(
+          registered[index].descriptor,
+          context,
+        )
+        if (result.ok === false) {
+          stop ??= result.failure
+          stopped()
+        } else permitted[index] = result.value
+      }
     }
+    await Promise.race([
+      Promise.all(
+        Array.from(
+          { length: Math.min(MAX_CONCURRENT_POLICY_CHECKS, registered.length) },
+          worker,
+        ),
+      ),
+      stopping,
+    ])
+    if (stop?.kind === 'deadline')
+      this.checkDeadline(invocation, 'authorization')
+    else if (stop !== undefined)
+      throw new StepResult(this.accessFailure(stop, id, invocation))
+    const tools = registered
+      .filter((_tool, index) => permitted[index])
+      .map(
+        ({ descriptor: { name, description, inputSchema, outputSchema } }) => ({
+          name,
+          description,
+          inputSchema,
+          outputSchema,
+        }),
+      )
     this.checkDeadline(invocation, 'authorization')
     return {
       resultType: 'complete',
@@ -430,9 +506,12 @@ export class McpRequestPipeline implements OnApplicationBootstrap {
 
     // Step 8: result
     if (outcome?.ok === true) {
-      if (!tool.validateOutput(outcome.value)) {
+      // Validate exactly what is sent: serialize once (applying any
+      // `toJSON`), validate the parsed copy, and send that copy and string.
+      const output = serializeOutput(outcome.value)
+      if (!output || !tool.validateOutput(output.value)) {
         this.logger.error(
-          `MCP request ${invocation.requestId} failed at tool ${tool.descriptor.name} (output schema)`,
+          `MCP request ${invocation.requestId} failed at tool ${tool.descriptor.name} (${output ? 'output schema' : 'output not serializable'})`,
         )
         return errorResponse(
           500,
@@ -443,8 +522,8 @@ export class McpRequestPipeline implements OnApplicationBootstrap {
       }
       return resultResponse(id, {
         resultType: 'complete',
-        content: [{ type: 'text', text: JSON.stringify(outcome.value) }],
-        structuredContent: outcome.value,
+        content: [{ type: 'text', text: output.text }],
+        structuredContent: output.value,
         _meta: this.resultMeta(),
       })
     }

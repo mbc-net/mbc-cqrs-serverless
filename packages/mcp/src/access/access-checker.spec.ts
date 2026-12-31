@@ -62,6 +62,11 @@ describe('isCompletePrincipal', () => {
     ['dataScope undefined', { dataScope: undefined }],
     ['dataScope empty', { dataScope: {} }],
     ['dataScope key with no values', { dataScope: { folderIds: [] } }],
+    [
+      'a __proto__ dataScope key from parsed JSON',
+      { dataScope: JSON.parse('{"__proto__":["inbox"]}') },
+    ],
+    ['a constructor dataScope key', { dataScope: { constructor: ['inbox'] } }],
     ['id missing', { id: '' }],
     ['scopes missing', { scopes: undefined }],
   ])('rejects %s', (_label, overrides) => {

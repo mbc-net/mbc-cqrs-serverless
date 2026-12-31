@@ -6,6 +6,7 @@ import type {
   McpToolDefinition,
   McpToolDescriptor,
 } from '../interfaces'
+import { deepFreezeCopy } from '../util/deep-freeze-copy'
 import { McpConfigurationError } from './mcp-configuration.error'
 
 function fail(rule: string): never {
@@ -20,29 +21,20 @@ function isSchemaObject(value: unknown): value is JsonSchema {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-/** Whether `x-mcp-header` appears anywhere in a schema. */
-function declaresMcpHeader(
+/** Whether `key` appears as an own key anywhere in a schema. */
+function hasKey(
   schema: unknown,
+  key: string,
   seen = new Set<unknown>(),
 ): boolean {
   if (schema === null || typeof schema !== 'object' || seen.has(schema))
     return false
   seen.add(schema)
   if (Array.isArray(schema))
-    return schema.some((item) => declaresMcpHeader(item, seen))
+    return schema.some((item) => hasKey(item, key, seen))
   return Object.entries(schema).some(
-    ([key, value]) => key === 'x-mcp-header' || declaresMcpHeader(value, seen),
+    ([name, value]) => name === key || hasKey(value, key, seen),
   )
-}
-
-function deepFreezeCopy<T>(value: T): T {
-  if (value === null || typeof value !== 'object') return value
-  if (Array.isArray(value))
-    return Object.freeze(value.map((item) => deepFreezeCopy(item))) as T
-  const copy: Record<string, unknown> = {}
-  for (const [key, item] of Object.entries(value))
-    copy[key] = deepFreezeCopy(item)
-  return Object.freeze(copy) as T
 }
 
 export interface McpRegisteredTool {
@@ -88,8 +80,15 @@ export function buildToolRegistry(
       fail('tool-schema-invalid')
     // MCP clients require an object input schema.
     if (tool.inputSchema.type !== 'object') fail('tool-input-schema-not-object')
-    if (declaresMcpHeader(tool.inputSchema))
+    if (hasKey(tool.inputSchema, 'x-mcp-header'))
       fail('tool-input-declares-mcp-header')
+    // Ajv never validates the value of a `__proto__` property, and may treat
+    // the key as declared, so such a schema would let any value through.
+    if (
+      hasKey(tool.inputSchema, '__proto__') ||
+      hasKey(tool.outputSchema, '__proto__')
+    )
+      fail('tool-schema-proto-key')
     const descriptor: McpToolDescriptor = deepFreezeCopy({
       name: tool.name,
       description: tool.description,

@@ -296,6 +296,129 @@ describe('McpRequestPipeline step 6', () => {
     expect(result.json.error.code).toBe(-31001)
   })
 
+  const manyTools = (count: number) =>
+    Array.from({ length: count }, (_, i) => tool({ name: `tool${i}` }))
+  const settle = () => new Promise((resolve) => setImmediate(resolve))
+
+  it('checks at most 8 tool policies at a time and keeps registry order', async () => {
+    const pending: Array<() => void> = []
+    let running = 0
+    let peak = 0
+    const policy = {
+      canAccess: jest.fn().mockResolvedValue(true),
+      canUseTool: jest.fn(
+        () =>
+          new Promise<boolean>((resolve) => {
+            running++
+            peak = Math.max(peak, running)
+            pending.push(() => {
+              running--
+              resolve(true)
+            })
+          }),
+      ),
+    }
+    const setup = pipeline({ policy, tools: manyTools(20) })
+    const done = run(setup.instance, request(list))
+    await settle()
+    // Several checks run at once, so policy latency does not add up.
+    expect(policy.canUseTool).toHaveBeenCalledTimes(8)
+    while (pending.length > 0) {
+      pending.shift()!()
+      await settle()
+    }
+    const result = await done
+    expect(peak).toBe(8)
+    expect(policy.canUseTool).toHaveBeenCalledTimes(20)
+    expect(
+      result.json.result.tools.map((t: { name: string }) => t.name),
+    ).toEqual(Array.from({ length: 20 }, (_, i) => `tool${i}`))
+  })
+
+  it('starts no further policy check after one fails, and logs it once', async () => {
+    const pending: Array<(value: boolean | Error) => void> = []
+    const policy = {
+      canAccess: jest.fn().mockResolvedValue(true),
+      canUseTool: jest.fn(
+        () =>
+          new Promise<boolean>((resolve, reject) =>
+            pending.push((value) =>
+              value instanceof Error ? reject(value) : resolve(value),
+            ),
+          ),
+      ),
+    }
+    const setup = pipeline({ policy, tools: manyTools(20) })
+    const done = run(setup.instance, request(list))
+    await settle()
+    expect(policy.canUseTool).toHaveBeenCalledTimes(8)
+    // The first check fails, and the others in flight fail as well.
+    pending.forEach((settleOne) => settleOne(new Error('policy down')))
+    const result = await done
+    expect(result.status).toBe(500)
+    expect(policy.canUseTool).toHaveBeenCalledTimes(8)
+    expect(
+      logs[0].mock.calls.filter(([message]) =>
+        String(message).includes('access-policy'),
+      ),
+    ).toHaveLength(1)
+  })
+
+  it('answers a failed policy check without waiting for the others', async () => {
+    const policy = {
+      canAccess: jest.fn().mockResolvedValue(true),
+      canUseTool: jest
+        .fn()
+        .mockRejectedValueOnce(new Error('policy down'))
+        // The other check never settles.
+        .mockReturnValueOnce(new Promise(() => undefined)),
+    }
+    const setup = pipeline({ policy, tools: manyTools(2) })
+    const result = await run(setup.instance, request(list))
+    expect(result.status).toBe(500)
+    expect(logText()).toContain('access-policy')
+  })
+
+  it('starts no further policy check once the deadline passed during one', async () => {
+    const realNow = Date.now
+    const policy = {
+      canAccess: jest.fn().mockResolvedValue(true),
+      canUseTool: jest.fn(async () => {
+        // Synchronous work in the policy ran past the deadline.
+        const later = realNow() + 60000
+        jest.spyOn(Date, 'now').mockImplementation(() => later)
+        return true
+      }),
+    }
+    const setup = pipeline({ policy, tools: manyTools(2) })
+    const result = await run(setup.instance, request(list))
+    expect(result.status).toBe(504)
+    expect(policy.canUseTool).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts no policy check once the request was aborted', async () => {
+    const policy = {
+      canAccess: jest.fn().mockResolvedValue(true),
+      canUseTool: jest.fn().mockResolvedValue(true),
+    }
+    const controller = new AbortController()
+    controller.abort()
+    const result = await run(pipeline({ policy }).instance, request(list), {
+      signal: controller.signal,
+    })
+    expect(result.status).toBe(504)
+    expect(policy.canUseTool).not.toHaveBeenCalled()
+  })
+
+  it('returns 500 without authenticating when route parameters are missing', async () => {
+    const setup = pipeline()
+    const req = request(list)
+    req.params = { tenantCode: 'T1' }
+    const result = await run(setup.instance, req)
+    expect(result.status).toBe(500)
+    expect(setup.provider.getPrincipal).not.toHaveBeenCalled()
+  })
+
   it('lists only permitted tools, with private cache hints', async () => {
     const setup = pipeline({
       tools: [tool(), tool({ name: 'admin', requiredScopes: ['admin'] })],
@@ -438,6 +561,69 @@ describe('McpRequestPipeline steps 7 and 8', () => {
       expect(logText()).not.toContain(SECRET)
     },
   )
+
+  it('validates the serialized output, so toJSON cannot add a field', async () => {
+    class Hit {
+      constructor(readonly id: string) {}
+      toJSON() {
+        return { id: this.id, email: SECRET }
+      }
+    }
+    const handle = jest.fn(async () => ({ ok: true, value: new Hit('n1') }))
+    const strict = tool({
+      handle,
+      outputSchema: {
+        type: 'object',
+        properties: { id: { type: 'string' } },
+        required: ['id'],
+        additionalProperties: false,
+      },
+    })
+    const result = await run(
+      pipeline({ tools: [strict] }).instance,
+      request(call()),
+    )
+    expect(result.status).toBe(500)
+    expect(JSON.stringify(result.json)).not.toContain(SECRET)
+  })
+
+  it('sends the same serialized value in content and structuredContent', async () => {
+    const handle = jest.fn(async () => ({
+      ok: true,
+      value: { hits: [], at: new Date(0), skipped: undefined },
+    }))
+    const result = await run(
+      pipeline({ tools: [tool({ handle })] }).instance,
+      request(call()),
+    )
+    expect(result.status).toBe(200)
+    const { content, structuredContent } = result.json.result
+    expect(structuredContent).toEqual({
+      hits: [],
+      at: '1970-01-01T00:00:00.000Z',
+    })
+    expect(JSON.parse(content[0].text)).toEqual(structuredContent)
+  })
+
+  it.each([
+    [
+      'a cycle',
+      () => {
+        const value: Record<string, unknown> = { hits: [] }
+        value.self = value
+        return value
+      },
+    ],
+    ['a BigInt', () => ({ hits: [], n: BigInt(1) })],
+  ])('returns 500 for output with %s', async (_label, make) => {
+    const handle = jest.fn(async () => ({ ok: true, value: make() }))
+    const result = await run(
+      pipeline({ tools: [tool({ handle })] }).instance,
+      request(call()),
+    )
+    expect(result.status).toBe(500)
+    expect(logText()).toContain('output not serializable')
+  })
 
   it('never logs the credential', async () => {
     await run(pipeline().instance, request(call()))

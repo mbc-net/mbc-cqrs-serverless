@@ -1,4 +1,4 @@
-import { pathToRegexp } from 'path-to-regexp'
+import { parse, pathToRegexp, Token } from 'path-to-regexp'
 
 import type { McpExposure, McpModuleOptions } from '../interfaces'
 import { McpConfigurationError } from './mcp-configuration.error'
@@ -53,17 +53,38 @@ function validateOrigin(origin: unknown, allowHttp: boolean): string {
   return origin
 }
 
+/** Counts parameters named `name`, including those inside groups. */
+function countParams(tokens: Token[], name: string): number {
+  return tokens.reduce(
+    (count, token) =>
+      count +
+      (token.type === 'group'
+        ? countParams(token.tokens, name)
+        : (token.type === 'param' || token.type === 'wildcard') &&
+            token.name === name
+          ? 1
+          : 0),
+    0,
+  )
+}
+
 function validatePath(path: unknown): string {
   if (!isNonBlankString(path)) fail('path-invalid')
-  let keys: { name: string }[]
+  let tokens: Token[]
   try {
-    keys = pathToRegexp(path).keys
+    pathToRegexp(path)
+    tokens = parse(path).tokens
   } catch {
     fail('path-invalid')
   }
-  const names = new Set(keys.map((key) => key.name))
-  if (!names.has('tenantCode') || !names.has('projectCode'))
-    fail('path-missing-tenant-or-project')
+  // Each code must be a required parameter: exactly once, and not inside an
+  // optional group, where a request could omit it.
+  for (const name of ['tenantCode', 'projectCode'])
+    if (
+      countParams(tokens, name) !== 1 ||
+      !tokens.some((token) => token.type === 'param' && token.name === name)
+    )
+      fail('path-missing-tenant-or-project')
   return path
 }
 

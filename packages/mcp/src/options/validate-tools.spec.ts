@@ -26,6 +26,23 @@ function ruleOf(tools: unknown[]): string {
   throw new Error('expected a configuration error')
 }
 
+/**
+ * An object schema with nine properties and a `__proto__` one, from JSON.
+ * With that many properties, Ajv treats `__proto__` as declared but never
+ * validates its value.
+ */
+function protoSchema() {
+  const properties: Record<string, unknown> = {}
+  for (let i = 0; i < 9; i++) properties[`p${i}`] = { type: 'string' }
+  return JSON.parse(
+    JSON.stringify({
+      type: 'object',
+      properties,
+      additionalProperties: false,
+    }).replace('"p0"', '"__proto__":{"type":"string"},"p0"'),
+  )
+}
+
 describe('buildToolRegistry', () => {
   it('builds deep-frozen descriptors and validators', () => {
     const registry = buildToolRegistry([tool()])
@@ -96,6 +113,16 @@ describe('buildToolRegistry', () => {
       'an input schema that is not an object',
       [tool({ inputSchema: { type: 'string' } })],
       'tool-input-schema-not-object',
+    ],
+    [
+      'a __proto__ property in the input schema',
+      [tool({ inputSchema: protoSchema() })],
+      'tool-schema-proto-key',
+    ],
+    [
+      'a __proto__ property in the output schema',
+      [tool({ outputSchema: protoSchema() })],
+      'tool-schema-proto-key',
     ],
   ])('rejects %s', (_label, tools, rule) => {
     expect(ruleOf(tools)).toBe(rule)

@@ -7,6 +7,7 @@ import type {
   McpRoleResolver,
   McpToolDescriptor,
 } from '../interfaces'
+import { deepFreezeCopy } from '../util/deep-freeze-copy'
 
 /** The role that satisfies role requirements when held directly */
 export const SYSTEM_ADMIN_ROLE = 'system_admin'
@@ -31,6 +32,13 @@ const isStringArray = (value: unknown): value is readonly string[] =>
  * is incomplete and rejected with 401, so a missing restriction never fails
  * open.
  */
+/** Keys that act on the prototype chain; never accepted as data scope keys. */
+const RESERVED_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+])
+
 export function isCompletePrincipal(
   principal: unknown,
 ): principal is AccessTokenPrincipal {
@@ -52,21 +60,14 @@ export function isCompletePrincipal(
     const entries = Object.entries(p.dataScope as object)
     if (entries.length === 0) return false
     if (
-      !entries.every(([, values]) => isStringArray(values) && values.length > 0)
+      !entries.every(
+        ([key, values]) =>
+          !RESERVED_KEYS.has(key) && isStringArray(values) && values.length > 0,
+      )
     )
       return false
   }
   return true
-}
-
-function deepFreezeCopy<T>(value: T): T {
-  if (value === null || typeof value !== 'object') return value
-  if (Array.isArray(value))
-    return Object.freeze(value.map((item) => deepFreezeCopy(item))) as T
-  const copy: Record<string, unknown> = {}
-  for (const [key, item] of Object.entries(value))
-    copy[key] = deepFreezeCopy(item)
-  return Object.freeze(copy) as T
 }
 
 export interface McpAccessInput {
