@@ -1,6 +1,6 @@
 # Embedded MCP module: milestone 1 implementation plan
 
-Status: plan, not yet approved or implemented. Created 2026-12-30.
+Status: implemented in #583 (open, 2026-12-31); the npm setup (4-3b) and the release (4-4) are pending. Created 2026-12-30. Where the implementation differs from the steps below, [Implementation notes](#implementation-notes) records the difference and the reason.
 
 This plan covers the first milestone of the embedded MCP proposal in `docs/embedded-mcp-design.md` of the [mbc-cqrs-serverless-doc](https://github.com/mbc-net/mbc-cqrs-serverless-doc) repository. That milestone is acceptance step 1: the module, one read-only search tool, and `server/discover`, `tools/list` and `tools/call` authenticated by a personal access token (PAT). The plan adds a new package, `@mbc-cqrs-serverless/mcp`, and ships opt-in changes to `@mbc-cqrs-serverless/core` in the same release. Everything in this repository stays application-neutral. A consuming application integrates the package separately, in its own repository, and is out of scope here.
 
@@ -25,6 +25,43 @@ High. The plan adds a new package and changes a public core type. The change als
 | Logging | `new Logger(ClassName.name)`. When `diagnosticLogPrivacy` is on, emit only the fixed fields of `DiagnosticLogService.emit` | `packages/core/src/guard/roles.guard.ts:28`, `packages/core/src/bootstrap.ts:181-186` |
 | Tests | Unit tests sit next to sources as `src/**/*.spec.ts` (picked up by the root Jest). E2E tests live in `packages/<pkg>/test/*.e2e-spec.ts` with a dedicated Jest JSON; CI adds a `--scope` to `test:e2e-native` | root `package.json` `jest` block, `packages/task/test/jest-task-alarm-privacy.json`, `.github/workflows/ci-cd.yml:314` |
 | MCP SDK | Only the development stdio server uses `@modelcontextprotocol/sdk ^1.32.2`. There is no existing pattern for an embedded HTTP implementation (new approach proposed) | `packages/mcp-server/package.json:51` |
+
+## Implementation notes
+
+The steps below are kept as approved. The implementation (#583) differs from them as follows.
+
+| Step | Plan | Implementation | Reason |
+|---|---|---|---|
+| 1-1 | `CoreHandler` takes `(event, context)` | It also has an optional, ignored third parameter `callback?: unknown` | Callers written against `Handler` from `aws-lambda` keep compiling. `createHandler(...).length` is still 2 |
+| 1-2 | `ready()` resolves after bootstrap | It also resolves when the app is not on Lambda and listens on a port; the handler then has no server to call. The privacy path rejects only when the attempt produced no server | Outside Lambda, bootstrap ends with `app.listen`, which is a successful start |
+| 1-3, 1-4 | Start the app with env vars and assert on `ready()` | The `ready()` and `writeSwaggerFile` tests are in a separate `bootstrap-ready.spec.ts`. They replace `IS_LAMBDA_RUNNING` with a getter and mock `@nestjs/swagger`; the `writeSwaggerDocument` test mocks `prettier` | `IS_LAMBDA_RUNNING` is fixed at load time, and `prettier` 3 loads with a dynamic ESM import that Jest cannot run |
+| 2-1 | `dependencies`: core, ajv, `path-to-regexp`, the SDK | `@modelcontextprotocol/server` and `@modelcontextprotocol/core` pinned to 2.6.0, `ajv`, `ajv-formats`, and `path-to-regexp` pinned to 8.4.2, the version Nest's Express router uses | Formats for strict schemas (see 2-3); the pin keeps the path syntax and parameter parsing the same as Nest's router (8.4.2 in this repository's lockfile) |
+| 2-3 | `validateMcpOptions` rejects duplicate tool names, `operation !== 'read'`, empty `requiredScopes` and `x-mcp-header` | These rules run at `onApplicationBootstrap` in `buildToolRegistry` (`src/options/validate-tools.ts`). A violation marks the endpoint unavailable, so MCP returns 503 + `-31003` and Nest still boots. The same step compiles the schemas: JSON Schema 2020-12 in strict mode with the standard formats. `x-mcp-header` in an input schema is `tool-input-declares-mcp-header`. Any other unknown keyword or format, any other `x-*` keyword, or a `$schema` other than 2020-12 is `tool-schema-invalid`, and an input schema whose `type` is not `object` is `tool-input-schema-not-object` | `options.tools` holds classes. Names and schemas exist only on the instances that Nest creates. Strict compilation keeps a schema from validating less than its author meant |
+| 2-4 | Accept "a client notification method defined for Streamable HTTP" with 202 | Only `notifications/cancelled` is accepted | The SDK (2.6.0) states that core client notifications do not occur over Streamable HTTP in revision 2026-07-28, where cancellation closes the stream. `notifications/cancelled` is still accepted and ignored, to tolerate clients that send it; every other notification is 404 |
+| 2-6 | "Responses are always `Content-Type: application/json`" | Responses with a body are JSON. 401, 405, 202 and the ingress 404 have no body | Neither the design nor the specification needs a body for these statuses |
+| 2-6 | Default `serverInfo.version` is the package version | The version is read from the package's `package.json` only when `serverInfo` is not configured. If the file cannot be read, as in a bundled application, it is `unknown` | Loading the package must not fail when the file is missing |
+| 2-6 | Not specified | An unexpected method falls through to 500 + `-32603`. That branch is unreachable after 2-4 | Defensive default |
+| 2-7 | Exact route matching uses "the same `path-to-regexp` settings as Nest's Express" | Exact matching is case-sensitive and rejects a trailing slash (`sensitive: true`, `trailing: false`). A variant is 404 from any API | Only the canonical path enters Nest; every variant that Nest might also route is answered with 404 at ingress |
+| 2-7 | Not specified | An `inner` rejection before the deadline returns 500 + `-32603` and logs only the exception class | Without it, Lambda reports an error and API Gateway answers 502 without a JSON-RPC body |
+| 2-8 | Providers include `AccessChecker` | The pipeline creates `McpAccessChecker` itself | It has no dependencies of its own, so it does not need to be a provider |
+| 3-1 | Unit tests for 2-3 to 2-7 | Also unit tests for the pipeline (2-6) and `McpRouteGuard`. Several tests check that logs and responses never contain a thrown message, the credential or tool data | The reviews found these paths covered only partly by the e2e |
+| 3-3 | Add the CI scope | Also excluded `packages/mcp/test/**` from ESLint in `.eslintrc.js` | The e2e fixtures are outside `tsconfig.json`, so type-aware linting cannot parse them |
+| 4-1 | Known differences: CORS, ref mismatch with a global guard, bootstrap failure | The README also states that global middleware and interceptors are not detected, recommends `additionalProperties: false` in output schemas, and explains the difference from `@mbc-cqrs-serverless/mcp-server` | Review findings |
+| 4-2 | Add to `Upgrade Notes` | Added under `## Unreleased` > `### Features` | The existing changelog uses `Upgrade Notes` only for changes that need action; both changes are additive |
+| 4-3 | "Milestone 1 implemented (local exposure, read tools, PAT provider interface)" | The note names what is implemented and what is not, and links to the package README for the differences. It does not use "milestone 1" (mbc-cqrs-serverless-doc#183) | The design does not define milestones |
+
+The review of #583 led to these further changes:
+
+| Step | Change | Reason |
+|---|---|---|
+| 2-3 | `path` must contain `:tenantCode` and `:projectCode` exactly once each, outside optional groups. A schema with a `__proto__` key anywhere is `tool-schema-proto-key` | A repeated or optional parameter leaves the route parameters ambiguous or missing. Ajv does not validate the value of a `__proto__` property, and when a schema declares it next to nine or more other properties, Ajv treats the key as declared even under `additionalProperties: false` |
+| 2-3, 2-5 | Descriptors are deep-frozen copies that keep a `__proto__` key as an own key. A principal whose `dataScope` has a `__proto__`, `constructor` or `prototype` key is incomplete, so the request is 401 | Copying by assignment replaced the copy's prototype, and these keys can match inherited properties in the scope check |
+| 2-5, 2-6 | `tools/list` calls `canUseTool` for up to 8 tools at a time. It starts no call after the deadline, an abort or a failed call, answers the first failure without waiting for calls still running, and logs it once | Checking every tool at once has no bound; checking one at a time adds up policy latency |
+| 2-6 | Missing route parameters are 500 + `-32603` before authentication. The deadline check also applies once `context.signal` is aborted. Tool output is serialized once and validated as sent, so a `toJSON` method cannot add fields | Review findings |
+| 2-7 | Before NestJS, the wrapper checks the JSON body of a POST as core's `express.json()` reads it: invalid JSON is 400 + `-32700`, a top-level value that is not an object or array is 400 + `-32600`, and a charset other than UTF-8 is 400 + `-32600`. It reads headers as the core adapter does, decodes `deflate`, `gzip`, `br` and, where Node supports it, `zstd` up to `REQUEST_BODY_SIZE_LIMIT`, and leaves a larger body to core (413). The deadline is checked after the body check. A result that settles at or after the deadline is 504 even if the timer has not fired | Core's body parser rejects such bodies before the MCP controller, with a response that is not JSON-RPC and may quote the body |
+| 2-1 | `bytes` is a dependency | The body check reads the size limit as core does |
+
+Known and not changed: a policy that throws synchronously still lets up to 8 checks start, and a body with a charset other than UTF-8 that is over the limit gets 400, not 413.
 
 ## Phases
 
@@ -193,16 +230,18 @@ export function createMcpHandler(ref: McpOptionsRef, inner: CoreHandler): CoreHa
 
 ## Success criteria
 
-- [ ] With the official client pinned to 2026-07-28, the first request is `server/discover`, and `tools/list` and `tools/call` succeed without falling back to `initialize`.
-- [ ] Unauthenticated `server/discover` is 401; `initialize` with 2026-07-28 headers is 404 + `-32601`; `initialize` without `MCP-Protocol-Version` is 400.
-- [ ] Right after revocation, `tools/list` and `tools/call` with the same token return 401 with no wait or retry.
-- [ ] Expired tokens and removed members are rejected on the next request.
-- [ ] One token verification per request, and resolver and handler contexts receive the verified principal.
-- [ ] Existing applications using `createHandler` behave as before (all existing core tests pass).
-- [ ] `inner` is never called after the deadline, and late rejections produce no unhandled rejection.
-- [ ] On configuration errors (including missing env vars) or a global guard, MCP returns 503 and Nest still boots.
-- [ ] On the privacy path (`diagnosticLogPrivacy` enabled), a bootstrap failure makes MCP return 503. A default-path bootstrap failure still ends the process, as today; milestone 4 handles it.
-- [ ] No code, test or README in this repository contains application-specific names or behaviour.
+Checked against #583. The e2e with the official client covers the protocol, authentication and configuration items. The unit tests for the wrapper cover the deadline and late-rejection items, and the privacy-path bootstrap failure with a rejecting `ready()`.
+
+- [x] With the official client pinned to 2026-07-28, the first request is `server/discover`, and `tools/list` and `tools/call` succeed without falling back to `initialize`.
+- [x] Unauthenticated `server/discover` is 401; `initialize` with 2026-07-28 headers is 404 + `-32601`; `initialize` without `MCP-Protocol-Version` is 400.
+- [x] Right after revocation, `tools/list` and `tools/call` with the same token return 401 with no wait or retry.
+- [x] Expired tokens and removed members are rejected on the next request.
+- [x] One token verification per request, and resolver and handler contexts receive the verified principal.
+- [x] Existing applications using `createHandler` behave as before (all existing core tests pass).
+- [x] `inner` is never called after the deadline, and late rejections produce no unhandled rejection.
+- [x] On configuration errors (including missing env vars) or a global guard, MCP returns 503 and Nest still boots.
+- [x] On the privacy path (`diagnosticLogPrivacy` enabled), a bootstrap failure makes MCP return 503. A default-path bootstrap failure still ends the process, as today; milestone 4 handles it.
+- [x] No code, test or README in this repository contains application-specific names or behaviour.
 
 ## Risks and mitigations
 
@@ -212,7 +251,7 @@ export function createMcpHandler(ref: McpOptionsRef, inner: CoreHandler): CoreHa
 ## Open questions
 
 1. **Phase 0 outcome**: resolved on 2026-12-30 (see 0-1 and the decision below it).
-2. **First npm publish** (4-3b): whether OIDC alone can publish a new package is not yet confirmed. If not, someone with npm rights must do the first publish with a token.
+2. **First npm publish** (4-3b): the npm trusted publishing documentation (checked 2026-12-31) does not say whether OIDC alone can publish a package that does not exist yet; its setup starts from the settings of an existing package. Take the placeholder route in 4-3b: someone with npm rights publishes `0.0.0` once with a token, deprecates it, and configures the trusted publisher before the tag.
 3. **Pre-release tag**: `v1.10.0-alpha.0` is assumed (minor bump because core gains a public type). Approval is required before tagging.
 
 ## Plan review
