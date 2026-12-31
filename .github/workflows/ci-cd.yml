@@ -311,7 +311,7 @@ jobs:
           echo "STRICT_INLINE_DYNAMODB_HOME=$RUNNER_TEMP/dynamodb-local" >> "$GITHUB_ENV"
 
       - name: Run native DynamoDB e2e tests
-        run: npx lerna run test:e2e-native --scope=@mbc-cqrs-serverless/core --scope=@mbc-cqrs-serverless/task --concurrency=1
+        run: npx lerna run test:e2e-native --scope=@mbc-cqrs-serverless/core --scope=@mbc-cqrs-serverless/task --scope=@mbc-cqrs-serverless/mcp --concurrency=1
 
   publish:
     name: Publish

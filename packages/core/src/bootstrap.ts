@@ -18,10 +18,9 @@ import { createDiagnosticAdapterLog } from './diagnostics/diagnostic-log-adapter
 import { Environment } from './env.validation'
 import { DynamoDBExceptionFilter } from './filters'
 import { IS_LAMBDA_RUNNING } from './helpers'
-import { AppModuleOptions } from './interfaces'
+import { AppModuleOptions, CoreHandler } from './interfaces'
 import { AppLogLevel, createRequestLogger } from './services'
-
-const serverSubject = new ReplaySubject<Handler>()
+import { writeSwaggerDocument } from './swagger/write-swagger-document'
 
 async function bootstrap(
   opts: AppModuleOptions,
@@ -88,15 +87,10 @@ async function bootstrap(
         deepScanRoutes: true,
       })
       SwaggerModule.setup('/swagger-ui', app, document)
-      import('fs').then((fs) => {
-        import('prettier').then((prettier) => {
-          prettier
-            .format(JSON.stringify(document), {
-              parser: 'json',
-            })
-            .then((ret) => fs.writeFileSync('swagger.json', ret))
-        })
-      })
+      if (opts.writeSwaggerFile !== false) {
+        // Not awaited, so a write failure does not fail bootstrap.
+        void writeSwaggerDocument(document)
+      }
 
       // const { SpelunkerModule } = await import('nestjs-spelunker')
 
@@ -165,9 +159,14 @@ const MAX_BOOTSTRAP_ATTEMPTS = 3
  * - Handler signature is (event, context) only
  * - callback parameter is not used (not supported in Node.js 24)
  *
+ * The returned handler also has `ready()`, which resolves once this
+ * handler's Nest application has bootstrapped and never starts a new
+ * bootstrap attempt. See `CoreHandler` for how it behaves when bootstrap
+ * fails.
+ *
  * @see https://docs.aws.amazon.com/lambda/latest/dg/nodejs-handler.html
  */
-export function createHandler(opts: AppModuleOptions): Handler {
+export function createHandler(opts: AppModuleOptions): CoreHandler {
   const snapshot = snapshotCoreAlarmPrivacyOptions(opts)
   if (snapshot.policy.enabled) {
     const diagnosticLog = new DiagnosticLogService(snapshot.policy)
@@ -189,7 +188,7 @@ export function createHandler(opts: AppModuleOptions): Handler {
       )
     let attempts = 1
     let ready = start()
-    return async (event: any, context: Context) => {
+    const handlerFn = async (event: any, context: Context) => {
       const attempt = ready
       let { server } = await attempt
       if (!server && (ready !== attempt || attempts < MAX_BOOTSTRAP_ATTEMPTS)) {
@@ -216,9 +215,22 @@ export function createHandler(opts: AppModuleOptions): Handler {
         throw new Error('Event processing failed')
       }
     }
+    return Object.assign(handlerFn, {
+      // Wait for the current attempt only; retries stay in the handler.
+      ready: async () => {
+        // `null` means the app is listening on a port (not on Lambda), which
+        // is a successful bootstrap; `undefined` means the attempt failed.
+        const { server } = await ready
+        if (server === undefined)
+          throw new Error('Core application bootstrap failed')
+      },
+    })
   }
+  // One subject per handler, so that each handler serves its own app.
+  const serverSubject = new ReplaySubject<Handler>(1)
   // Do not wait for lambdaHandler to be called before bootstrapping Nest.
-  bootstrap(opts).then((server) => serverSubject.next(server))
+  const boot = bootstrap(opts)
+  boot.then((server) => serverSubject.next(server))
 
   /**
    * Async handler type for Node.js 24 compatibility
@@ -226,9 +238,12 @@ export function createHandler(opts: AppModuleOptions): Handler {
    * Node.js 24 does not support callback-based handlers.
    * This type represents an async handler that returns a Promise.
    */
-  return async (event: any, context: Context) => {
+  const handlerFn = async (event: any, context: Context) => {
     // Wait for bootstrap to finish, then start handling requests.
     const server = await firstValueFrom(serverSubject)
     return server(event, context, null)
   }
+  return Object.assign(handlerFn, {
+    ready: () => boot.then(() => undefined),
+  })
 }

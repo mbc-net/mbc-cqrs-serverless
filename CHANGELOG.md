@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## Unreleased
+
+### Features
+
+- **core:** `createHandler` now returns a `CoreHandler`, the same Lambda handler with a
+  `ready()` method that resolves once the application has bootstrapped. The new
+  `writeSwaggerFile` option (default `true`) can turn off writing `swagger.json` when `NODE_ENV`
+  is `local`, so that an additional handler does not overwrite it.
+  Existing handlers need no change.
+- **mcp:** new experimental package `@mbc-cqrs-serverless/mcp` adds a Model Context Protocol endpoint
+  (revision 2026-07-28, stateless Streamable HTTP) with `server/discover`, `tools/list` and
+  `tools/call` for read-only tools. Each request is authenticated by an application-provided
+  principal provider and checked against the caller's current roles. This release supports only
+  the `local` exposure for development with a Lambda emulator; do not deploy it to a public
+  endpoint yet. See the [package README](packages/mcp/README.md) for the limitations.
+
 ## [1.9.0](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.9.0) (2026-12-23)
 
 ### Upgrade Notes

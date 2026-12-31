@@ -26,6 +26,8 @@ module.exports = {
     '**/*.spec.ts',
     '**/*.e2e-spec.ts',
     'packages/core/test/scripts/**',
+    // E2E fixtures sit outside tsconfig, so they cannot be type-aware linted.
+    'packages/mcp/test/**',
     '**/*.test.ts',
     'examples/**',
     // Scaffolding templates are excluded from tsconfig and reference

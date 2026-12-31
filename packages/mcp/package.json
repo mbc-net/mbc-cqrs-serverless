@@ -1,0 +1,56 @@
+{
+  "name": "@mbc-cqrs-serverless/mcp",
+  "version": "0.1.74-beta.0",
+  "description": "Embedded MCP server endpoint for MBC CQRS Serverless applications (experimental)",
+  "keywords": [
+    "mbc",
+    "cqrs",
+    "serverless",
+    "framework",
+    "mcp",
+    "model-context-protocol",
+    "aws",
+    "lambda",
+    "nestjs",
+    "typescript"
+  ],
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "!dist/tsconfig.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "test:e2e-native": "jest --config ./test/jest-e2e.json --runInBand"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mbc-net/mbc-cqrs-serverless.git"
+  },
+  "author": "Murakami Business Consulting, Inc.",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/mbc-net/mbc-cqrs-serverless/issues"
+  },
+  "homepage": "https://mbc-cqrs-serverless.mbc-net.com/",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@mbc-cqrs-serverless/core": "^0.1.74-beta.0",
+    "@modelcontextprotocol/core": "2.6.0",
+    "@modelcontextprotocol/server": "2.6.0",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^2.1.1",
+    "bytes": "^3.1.2",
+    "path-to-regexp": "8.4.2"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
