@@ -1,6 +1,6 @@
 # Embedded MCP module: milestone 1 implementation plan
 
-Status: implemented in #583 (open, 2026-12-31); the npm setup (4-3b) and the release (4-4) are pending. Created 2026-12-30. Where the implementation differs from the steps below, [Implementation notes](#implementation-notes) records the difference and the reason.
+Status: implemented in #583 (merged into develop on 2026-12-31). The npm setup (4-3b) and the pre-release (4-4) were done on 2026-12-31; see [Release results](#release-results). Created 2026-12-30. Where the implementation differs from the steps below, [Implementation notes](#implementation-notes) records the difference and the reason.
 
 This plan covers the first milestone of the embedded MCP proposal in `docs/embedded-mcp-design.md` of the [mbc-cqrs-serverless-doc](https://github.com/mbc-net/mbc-cqrs-serverless-doc) repository. That milestone is acceptance step 1: the module, one read-only search tool, and `server/discover`, `tools/list` and `tools/call` authenticated by a personal access token (PAT). The plan adds a new package, `@mbc-cqrs-serverless/mcp`, and ships opt-in changes to `@mbc-cqrs-serverless/core` in the same release. Everything in this repository stays application-neutral. A consuming application integrates the package separately, in its own repository, and is out of scope here.
 
@@ -222,6 +222,19 @@ export function createMcpHandler(ref: McpOptionsRef, inner: CoreHandler): CoreHa
 - **Requires**: phase 3 passing
 - **Provides**: `@mbc-cqrs-serverless/core@1.10.0-alpha.0` and `@mbc-cqrs-serverless/mcp@1.10.0-alpha.0` on npm
 
+#### Release results
+
+All times are UTC.
+
+| Step | Result | Difference from the plan |
+|---|---|---|
+| 4-3b | On 2026-12-31 the name was still unused. The npm documentation says that a trusted publisher can be configured only for a package that already exists on npm, so the placeholder route was taken. An organization owner published `@mbc-cqrs-serverless/mcp@0.0.0` (no code; the README says it is a placeholder) at 16:23, from an interactive `npm login` session with a one-time password (no token). With that first publish, npm also created `0.0.0-stage` ("Temporary package placeholder for staged publishing", registered at 16:22). Both were deprecated with `npm deprecate "@mbc-cqrs-serverless/mcp@<=0.0.0" "Placeholder with no code. Use 1.10.0-alpha.0 or later."`. The trusted publisher was then configured for GitHub Actions, this repository and `ci-cd.yml`, with no environment and the permissions publish and stage publish. The organization's developers team was given read-write access, as for the other packages | `0.0.0` was published from a login session with a one-time password, not with a token. The deprecation covers the range `<=0.0.0`, so that it also covers `0.0.0-stage`, and its message names the version to use instead of only "placeholder" |
+| 4-4 | The annotated tag `v1.10.0-alpha.0` was pushed on the develop merge commit `55462f3` at 16:33. The CI run for the tag passed, including the publish job. Lerna published all 12 packages as `1.10.0-alpha.0` under the `alpha` dist-tag, and the job created the GitHub Release. `@mbc-cqrs-serverless/mcp@1.10.0-alpha.0` was published through OIDC alone, and it has a provenance attestation (SLSA v1). It depends on `@mbc-cqrs-serverless/core` `1.10.0-alpha.0` | None |
+
+`latest` for `@mbc-cqrs-serverless/mcp` stays on the deprecated `0.0.0` until a stable release. Install the pre-release with `npm install @mbc-cqrs-serverless/mcp@alpha`.
+
+Left to do: set the package's publishing access on npmjs.com to match the other packages (for example, require two-factor authentication and disallow tokens). npm recommends making this change after the first publish through the trusted publisher has succeeded.
+
 ## Test strategy
 
 - Unit: every branch of 2-3 to 2-7 (one per design table row), written first.
@@ -251,12 +264,12 @@ Checked against #583. The e2e with the official client covers the protocol, auth
 ## Open questions
 
 1. **Phase 0 outcome**: resolved on 2026-12-30 (see 0-1 and the decision below it).
-2. **First npm publish** (4-3b): the npm trusted publishing documentation (checked 2026-12-31) does not say whether OIDC alone can publish a package that does not exist yet; its setup starts from the settings of an existing package. Take the placeholder route in 4-3b: someone with npm rights publishes `0.0.0` once with a token, deprecates it, and configures the trusted publisher before the tag.
-3. **Pre-release tag**: `v1.10.0-alpha.0` is assumed (minor bump because core gains a public type). Approval is required before tagging.
+2. **First npm publish** (4-3b): resolved on 2026-12-31. The npm documentation says that a trusted publisher can be configured only for a package that already exists, so the placeholder route was taken (see [Release results](#release-results)).
+3. **Pre-release tag**: resolved on 2026-12-31. `v1.10.0-alpha.0` was approved and pushed (minor bump because core gains a public type).
 
 ## Plan review
 
-- The plan was checked against the cited code before publication. Behaviour found to need larger core changes (bootstrap failure handling) was moved to milestone 4. Remaining open items are listed under Open questions.
+- The plan was checked against the cited code before publication. Behaviour found to need larger core changes (bootstrap failure handling) was moved to milestone 4. All open questions are now resolved.
 
 ## Out of scope (later milestones, each with its own plan)
 
