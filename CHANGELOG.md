@@ -19,6 +19,14 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
   the `local` exposure for development with a Lambda emulator; do not deploy it to a public
   endpoint yet. See the [package README](packages/mcp/README.md) for the limitations.
 
+### Bug Fixes
+
+- **cli:** the infra template that `mbc new` scaffolds now pins `aws-cdk-lib` to `2.280.1` instead of
+  `^2.147.0`. A new `aws-cdk-lib` release can change the synthesized template, for example the
+  Node.js runtime of the Lambda function behind `AwsCustomResource`, and that broke the template's
+  snapshot test without any change in this repository. Existing projects are not affected. When you
+  upgrade `aws-cdk-lib`, update the snapshot in the same change.
+
 ## [1.9.0](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.9.0) (2026-12-23)
 
 ### Upgrade Notes
