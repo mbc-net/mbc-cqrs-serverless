@@ -19,6 +19,14 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
   the `local` exposure for development with a Lambda emulator; do not deploy it to a public
   endpoint yet. See the [package README](packages/mcp/README.md) for the limitations.
 
+### Bug Fixes
+
+- **mcp:** tool schemas no longer accept the format comparison keywords of `ajv-formats`
+  (`formatMinimum`, `formatMaximum`, `formatExclusiveMinimum`, `formatExclusiveMaximum`). When an
+  application installed an older ajv at the top of `node_modules`, a schema with one of them
+  passed the startup check and then failed on every `tools/call`. Such a schema now makes the
+  endpoint unavailable at startup (`tool-schema-invalid`), like any unknown keyword.
+
 ## [1.9.0](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.9.0) (2026-12-23)
 
 ### Upgrade Notes

@@ -100,6 +100,46 @@ describe('buildToolRegistry', () => {
       'tool-schema-invalid',
     ],
     [
+      // The format comparison keywords of ajv-formats generate code with the
+      // ajv copy that ajv-formats resolves, which can differ from the package's
+      // own copy in an application's node_modules. They are not supported, so
+      // strict mode reports them as unknown keywords.
+      'a formatMinimum keyword in the input schema',
+      [
+        tool({
+          inputSchema: {
+            type: 'object',
+            properties: {
+              since: {
+                type: 'string',
+                format: 'date',
+                formatMinimum: '2020-01-01',
+              },
+            },
+          },
+        }),
+      ],
+      'tool-schema-invalid',
+    ],
+    [
+      'a formatExclusiveMaximum keyword in the output schema',
+      [
+        tool({
+          outputSchema: {
+            type: 'object',
+            properties: {
+              at: {
+                type: 'string',
+                format: 'date-time',
+                formatExclusiveMaximum: '2100-01-01T00:00:00Z',
+              },
+            },
+          },
+        }),
+      ],
+      'tool-schema-invalid',
+    ],
+    [
       'an unknown keyword in the output schema',
       [tool({ outputSchema: { type: 'object', requird: ['a'] } })],
       'tool-schema-invalid',

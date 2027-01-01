@@ -62,7 +62,12 @@ export function buildToolRegistry(
     strictTuples: false,
     strictRequired: false,
   })
-  addFormats(ajv)
+  // Formats only. The comparison keywords of ajv-formats (formatMinimum and the
+  // like) generate code with the ajv copy that ajv-formats resolves, which in an
+  // application's node_modules can be a different version from this package's
+  // copy; their validators then throw on every call. Without them, strict mode
+  // rejects such a schema at startup.
+  addFormats(ajv, { keywords: false })
   const registry = new Map<string, McpRegisteredTool>()
   for (const tool of tools) {
     if (tool === null || typeof tool !== 'object') fail('tool-invalid')
