@@ -180,6 +180,10 @@ jobs:
       # lockfile and rewrites it on every `npm install`; determinism here is
       # blocked on removing @aws/pdk (tracked in #486). The type-check and tests
       # do not import @aws/pdk, so its floating subtree does not affect them.
+      # aws-cdk-lib is pinned to an exact version in the template's package.json
+      # because a new release can change the synthesized template (e.g. the
+      # AwsCustomResource Lambda runtime) and break the snapshot; bump it
+      # deliberately together with the snapshot.
       - name: Infra template type-check & tests (blocking)
         if: matrix.node-version == '22.x'
         working-directory: packages/cli/templates/infra
