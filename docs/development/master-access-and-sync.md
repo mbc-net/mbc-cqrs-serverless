@@ -500,7 +500,7 @@ The framework ships nothing for the receiving side.
 ## Behaviour changes
 
 - Master copy reads data from the source setting's tenant. It used to read from
-  a hard-coded `meltec` tenant.
+  a hard-coded tenant.
 - Master copy now copies sequences. The comparison used the target tenant on
   both sides, so nothing was ever copied. A target behind the source jumps to
   the source's value.

@@ -2,7 +2,7 @@ import { COMMAND_TABLE_SUFFIX } from '../constants'
 
 const eventTypes = ['sqs', 'sns', 'dynamodb', 'event-bridge']
 
-// "eventSourceARN": "arn:aws:dynamodb:ap-northeast-1:840741769402:table/dev-cqrs-master-command/stream/2023-11-23T02:17:17.688"
+// "eventSourceARN": "arn:aws:dynamodb:ap-northeast-1:123456789012:table/dev-cqrs-master-command/stream/2023-11-23T02:17:17.688"
 // arn:aws:dynamodb:ddblocal:000000000000:table/local-demo-master-command/stream/2023-11-23T15:23:51.694
 // arn:aws:dynamodb:ap-northeast-1:undefined:local-demo-master-command
 

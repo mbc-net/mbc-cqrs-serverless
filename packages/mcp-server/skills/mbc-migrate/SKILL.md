@@ -1049,7 +1049,7 @@ If you set `commonTenantCode` to a value other than `common`, also add it to the
 
 **Step 5 — Pass `invokeContext` from server-side code (only with a resolver).** With a resolver registered, master service methods, including reads, called without `invokeContext` are denied (403). Pass `{ invokeContext }`, or `{ skipAccessCheck: true }` for trusted internal work.
 
-**Step 6 — Master copy needs `system_admin`.** With `controllerAuth`, `POST /api/master-setting/copy` requires `system_admin` from the `custom:roles` claim (roles in `controllerAuth.write` and group-derived roles do not count). With a resolver, `MasterSettingService.copy` also needs a `'*'`/`'*'` write grant. Copy now reads data from the source setting's tenant (it used to read `meltec`) and now copies sequences (a target behind the source jumps forward).
+**Step 6 — Master copy needs `system_admin`.** With `controllerAuth`, `POST /api/master-setting/copy` requires `system_admin` from the `custom:roles` claim (roles in `controllerAuth.write` and group-derived roles do not count). With a resolver, `MasterSettingService.copy` also needs a `'*'`/`'*'` write grant. Copy now reads data from the source setting's tenant (it used to read a hard-coded tenant) and now copies sequences (a target behind the source jumps forward).
 
 **Step 7 — MySQL (`databaseProvider`).** Name, code and keyword searches now work on MySQL. Remove any `patch-package` patch that stripped `mode: 'insensitive'` from the dist files. The provider is detected from the Prisma client; if a warning says it could not be detected, set it explicitly:
 
