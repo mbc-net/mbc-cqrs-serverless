@@ -501,7 +501,7 @@ jobs:
           echo "This is normal behavior - packages are only published when there are actual code changes."
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.ref_name }}
           name: Release ${{ github.ref_name }}
