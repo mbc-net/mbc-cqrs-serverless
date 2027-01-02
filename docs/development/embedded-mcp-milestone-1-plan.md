@@ -234,7 +234,7 @@ All times are UTC.
 
 `latest` for `@mbc-cqrs-serverless/mcp` stays on the deprecated `0.0.0` until a stable release. Install the pre-release with `npm install @mbc-cqrs-serverless/mcp@alpha`.
 
-Left to do (still open on 2027-01-02): set the package's publishing access on npmjs.com to match the other packages (for example, require two-factor authentication and disallow tokens). npm recommends making this change after the first publish through the trusted publisher has succeeded.
+Publishing access: on 2027-01-02 a maintainer with npm rights set the publishing access of 15 packages in the `@mbc-cqrs-serverless` scope on npmjs.com to "Require two-factor authentication and disallow tokens": the 12 packages of this repository, `master-web` and `survey-web` (published from mbc-cqrs-serverless-web), and the deprecated `web`. The earlier note said to match the other packages, but they still had the default (two-factor authentication or a granular access token with bypass 2FA), so `mcp` was changed first and the other 14 packages the same day. The setting affects only token-based publishing. This repository publishes through the trusted publisher (OIDC) alone, and `1.10.0-alpha.1` of all 12 packages was published that way, so releases are not affected. A token can no longer publish these packages; a manual publish needs an interactive login with a one-time password.
 
 ## Test strategy
 
