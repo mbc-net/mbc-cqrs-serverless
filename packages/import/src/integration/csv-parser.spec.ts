@@ -440,8 +440,8 @@ Jane,jane@example.com`
       const result = await parseCsv(input, options)
 
       // Filter non-empty rows
-      const nonEmpty = result.filter(
-        (row) => Object.values(row).some((v) => v !== ''),
+      const nonEmpty = result.filter((row) =>
+        Object.values(row).some((v) => v !== ''),
       )
       expect(nonEmpty).toHaveLength(2)
     })
@@ -524,8 +524,7 @@ John,john@example.com,30`
 John,12345,john@example.com`
 
       const options: csv.Options = {
-        mapHeaders: ({ header }) =>
-          header === 'internal_id' ? null : header,
+        mapHeaders: ({ header }) => (header === 'internal_id' ? null : header),
       }
 
       const result = await parseCsv(input, options)
@@ -570,10 +569,11 @@ John,30,true`
         },
       }
 
-      const result = await parseCsv<{ name: string; age: number; active: boolean }>(
-        input,
-        options,
-      )
+      const result = await parseCsv<{
+        name: string
+        age: number
+        active: boolean
+      }>(input, options)
 
       expect(result).toHaveLength(1)
       expect(result[0]).toEqual({

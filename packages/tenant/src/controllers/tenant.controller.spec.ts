@@ -100,7 +100,9 @@ describe('TenantController', () => {
 
       jest.spyOn(service, 'getTenant').mockRejectedValue(error)
 
-      await expect(controller.getTenant(dto)).rejects.toThrow('Tenant not found')
+      await expect(controller.getTenant(dto)).rejects.toThrow(
+        'Tenant not found',
+      )
     })
   })
 
@@ -119,7 +121,9 @@ describe('TenantController', () => {
         version: 1,
       }
 
-      jest.spyOn(service, 'createCommonTenant').mockResolvedValue(expectedResult as any)
+      jest
+        .spyOn(service, 'createCommonTenant')
+        .mockResolvedValue(expectedResult as any)
 
       const result = await controller.createTenantCommon(mockInvokeContext, dto)
 
@@ -161,7 +165,9 @@ describe('TenantController', () => {
         version: 1,
       }
 
-      jest.spyOn(service, 'createTenant').mockResolvedValue(expectedResult as any)
+      jest
+        .spyOn(service, 'createTenant')
+        .mockResolvedValue(expectedResult as any)
 
       const result = await controller.createTenant(mockInvokeContext, dto)
 
@@ -201,7 +207,9 @@ describe('TenantController', () => {
         version: 2,
       }
 
-      jest.spyOn(service, 'updateTenant').mockResolvedValue(expectedResult as any)
+      jest
+        .spyOn(service, 'updateTenant')
+        .mockResolvedValue(expectedResult as any)
 
       const result = await controller.updateTenant(key, mockInvokeContext, dto)
 
@@ -237,7 +245,9 @@ describe('TenantController', () => {
         version: 2,
       }
 
-      jest.spyOn(service, 'deleteTenant').mockResolvedValue(expectedResult as any)
+      jest
+        .spyOn(service, 'deleteTenant')
+        .mockResolvedValue(expectedResult as any)
 
       const result = await controller.deleteTenant(dto, mockInvokeContext)
 
@@ -276,7 +286,9 @@ describe('TenantController', () => {
         version: 1,
       }
 
-      jest.spyOn(service, 'addTenantGroup').mockResolvedValue(expectedResult as any)
+      jest
+        .spyOn(service, 'addTenantGroup')
+        .mockResolvedValue(expectedResult as any)
 
       const result = await controller.addGroup(dto, mockInvokeContext)
 
@@ -297,9 +309,9 @@ describe('TenantController', () => {
 
       jest.spyOn(service, 'addTenantGroup').mockRejectedValue(error)
 
-      await expect(
-        controller.addGroup(dto, mockInvokeContext),
-      ).rejects.toThrow('Group addition failed')
+      await expect(controller.addGroup(dto, mockInvokeContext)).rejects.toThrow(
+        'Group addition failed',
+      )
     })
   })
 

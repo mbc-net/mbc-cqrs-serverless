@@ -62,7 +62,12 @@ import {
   CreateEmailIdentityCommand,
   GetEmailIdentityCommand,
 } from '@aws-sdk/client-sesv2'
-import { marshall, unmarshall, convertToAttr, convertToNative } from '@aws-sdk/util-dynamodb'
+import {
+  marshall,
+  unmarshall,
+  convertToAttr,
+  convertToNative,
+} from '@aws-sdk/util-dynamodb'
 import { SignatureV4 } from '@aws-sdk/signature-v4'
 import { Sha256 } from '@aws-crypto/sha256-js'
 
@@ -119,8 +124,24 @@ import {
   ValidationError,
 } from 'class-validator'
 
-import { Observable, Subject, BehaviorSubject, ReplaySubject, firstValueFrom, lastValueFrom } from 'rxjs'
-import { map, filter, mergeMap, catchError, tap, take, skip, delay } from 'rxjs/operators'
+import {
+  Observable,
+  Subject,
+  BehaviorSubject,
+  ReplaySubject,
+  firstValueFrom,
+  lastValueFrom,
+} from 'rxjs'
+import {
+  map,
+  filter,
+  mergeMap,
+  catchError,
+  tap,
+  take,
+  skip,
+  delay,
+} from 'rxjs/operators'
 
 import { ulid, monotonicFactory } from 'ulid'
 
@@ -393,18 +414,21 @@ describe('Breaking Change Detection', () => {
 
     it('should have all required SFN commands', () => {
       const startCmd = new StartExecutionCommand({
-        stateMachineArn: 'arn:aws:states:us-east-1:123456789012:stateMachine:test',
+        stateMachineArn:
+          'arn:aws:states:us-east-1:123456789012:stateMachine:test',
         input: '{}',
       })
       expect(startCmd.input).toHaveProperty('stateMachineArn')
 
       const describeCmd = new DescribeExecutionCommand({
-        executionArn: 'arn:aws:states:us-east-1:123456789012:execution:test:123',
+        executionArn:
+          'arn:aws:states:us-east-1:123456789012:execution:test:123',
       })
       expect(describeCmd.input).toHaveProperty('executionArn')
 
       const historyCmd = new GetExecutionHistoryCommand({
-        executionArn: 'arn:aws:states:us-east-1:123456789012:execution:test:123',
+        executionArn:
+          'arn:aws:states:us-east-1:123456789012:execution:test:123',
       })
       expect(historyCmd.input).toHaveProperty('executionArn')
 
@@ -639,7 +663,11 @@ describe('Breaking Change Detection', () => {
     it('should have plainToInstance with expected signature', () => {
       expect(typeof plainToInstance).toBe('function')
 
-      const instance = plainToInstance(TestDto, { id: '1', name: 'test', secret: 'hidden' })
+      const instance = plainToInstance(TestDto, {
+        id: '1',
+        name: 'test',
+        secret: 'hidden',
+      })
       expect(instance).toBeInstanceOf(TestDto)
     })
 
@@ -664,7 +692,11 @@ describe('Breaking Change Detection', () => {
         version: 1,
       }
 
-      const instance = plainToInstance(TestDto, { id: '1', name: 'test' }, options)
+      const instance = plainToInstance(
+        TestDto,
+        { id: '1', name: 'test' },
+        options,
+      )
       expect(instance).toBeInstanceOf(TestDto)
     })
   })

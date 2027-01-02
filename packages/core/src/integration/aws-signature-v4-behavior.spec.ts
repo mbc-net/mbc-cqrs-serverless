@@ -122,7 +122,9 @@ describe('AWS Signature V4 Behavioral Tests', () => {
       const signedRequest = await signer.sign(request)
 
       expect(signedRequest.headers['authorization']).toBeDefined()
-      expect(signedRequest.headers['authorization']).toContain('AWS4-HMAC-SHA256')
+      expect(signedRequest.headers['authorization']).toContain(
+        'AWS4-HMAC-SHA256',
+      )
       expect(signedRequest.headers['authorization']).toContain('Credential=')
       expect(signedRequest.headers['authorization']).toContain('SignedHeaders=')
       expect(signedRequest.headers['authorization']).toContain('Signature=')
@@ -143,9 +145,7 @@ describe('AWS Signature V4 Behavioral Tests', () => {
 
       expect(signedRequest.headers['x-amz-date']).toBeDefined()
       // x-amz-date format: YYYYMMDDTHHMMSSZ
-      expect(signedRequest.headers['x-amz-date']).toMatch(
-        /^\d{8}T\d{6}Z$/,
-      )
+      expect(signedRequest.headers['x-amz-date']).toMatch(/^\d{8}T\d{6}Z$/)
     })
 
     it('should produce consistent signatures for same request', async () => {
@@ -484,7 +484,9 @@ describe('AWS Signature V4 Behavioral Tests', () => {
       expect(signedRequest.headers['host']).toBeDefined()
 
       // Verify authorization format
-      expect(signedRequest.headers['authorization']).toContain('AWS4-HMAC-SHA256')
+      expect(signedRequest.headers['authorization']).toContain(
+        'AWS4-HMAC-SHA256',
+      )
       expect(signedRequest.headers['authorization']).toContain('appsync')
     })
   })

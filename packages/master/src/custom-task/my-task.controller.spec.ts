@@ -103,7 +103,10 @@ describe('MyTaskController', () => {
         .mockRejectedValue(error)
 
       await expect(
-        controller.getSfnTaskParentBySettingCode(mockInvokeContext, masterSettingCode),
+        controller.getSfnTaskParentBySettingCode(
+          mockInvokeContext,
+          masterSettingCode,
+        ),
       ).rejects.toThrow('Must provide master setting code')
     })
 
@@ -116,7 +119,10 @@ describe('MyTaskController', () => {
         .mockRejectedValue(error)
 
       await expect(
-        controller.getSfnTaskParentBySettingCode(mockInvokeContext, masterSettingCode),
+        controller.getSfnTaskParentBySettingCode(
+          mockInvokeContext,
+          masterSettingCode,
+        ),
       ).rejects.toThrow('Service error')
     })
   })

@@ -89,7 +89,7 @@ describe('SettingService', () => {
             },
           }),
           limit: 100,
-        })
+        }),
       )
       expect(result).toBeInstanceOf(SettingDataListEntity)
     })
@@ -97,7 +97,10 @@ describe('SettingService', () => {
 
   describe('get', () => {
     it('should get setting by key', async () => {
-      const key: DetailDto = { pk: 'MASTER#TEST_TENANT', sk: 'MASTER_SETTING#CODE1' }
+      const key: DetailDto = {
+        pk: 'MASTER#TEST_TENANT',
+        sk: 'MASTER_SETTING#CODE1',
+      }
       const mockData: DataModel = {
         pk: key.pk,
         sk: key.sk,
@@ -129,8 +132,20 @@ describe('SettingService', () => {
         name: 'New Setting',
         attributes: {
           fields: [
-            { physicalName: 'field1', name: 'Field 1', dataType: 'string', isRequired: true, isShowedOnList: true },
-            { physicalName: 'field2', name: 'Field 2', dataType: 'number', isRequired: false, isShowedOnList: false },
+            {
+              physicalName: 'field1',
+              name: 'Field 1',
+              dataType: 'string',
+              isRequired: true,
+              isShowedOnList: true,
+            },
+            {
+              physicalName: 'field2',
+              name: 'Field 2',
+              dataType: 'number',
+              isRequired: false,
+              isShowedOnList: false,
+            },
           ],
           description: 'Test setting description',
         },
@@ -153,7 +168,9 @@ describe('SettingService', () => {
       }
       commandService.publishAsync.mockResolvedValue(mockCommandResult)
 
-      const result = await service.create(tenantCode, createDto, { invokeContext: mockInvokeContext })
+      const result = await service.create(tenantCode, createDto, {
+        invokeContext: mockInvokeContext,
+      })
 
       expect(dataService.getItem).toHaveBeenCalledWith({
         pk: 'MASTER#TEST_TENANT',
@@ -175,7 +192,7 @@ describe('SettingService', () => {
         expect.objectContaining({
           source: expect.stringContaining('createSetting'),
           invokeContext: mockInvokeContext,
-        })
+        }),
       )
       expect(result).toBeInstanceOf(SettingDataEntity)
     })
@@ -208,10 +225,14 @@ describe('SettingService', () => {
       dataService.getItem.mockResolvedValue(existingData)
 
       await expect(
-        service.create(tenantCode, createDto, { invokeContext: mockInvokeContext })
+        service.create(tenantCode, createDto, {
+          invokeContext: mockInvokeContext,
+        }),
       ).rejects.toThrow(BadRequestException)
       await expect(
-        service.create(tenantCode, createDto, { invokeContext: mockInvokeContext })
+        service.create(tenantCode, createDto, {
+          invokeContext: mockInvokeContext,
+        }),
       ).rejects.toThrow('Setting code already exists')
     })
 
@@ -257,14 +278,16 @@ describe('SettingService', () => {
       }
       commandService.publishAsync.mockResolvedValue(mockCommandResult)
 
-      const result = await service.create(tenantCode, createDto, { invokeContext: mockInvokeContext })
+      const result = await service.create(tenantCode, createDto, {
+        invokeContext: mockInvokeContext,
+      })
 
       expect(result).toBeInstanceOf(SettingDataEntity)
       expect(commandService.publishAsync).toHaveBeenCalledWith(
         expect.objectContaining({
           version: 2,
         }),
-        expect.any(Object)
+        expect.any(Object),
       )
     })
 
@@ -275,30 +298,55 @@ describe('SettingService', () => {
         name: 'Invalid Setting',
         attributes: {
           fields: [
-            { physicalName: 'field1', name: 'Field 1', dataType: 'string', isRequired: true, isShowedOnList: true },
-            { physicalName: 'field1', name: 'Field 1 Duplicate', dataType: 'number', isRequired: false, isShowedOnList: false },
+            {
+              physicalName: 'field1',
+              name: 'Field 1',
+              dataType: 'string',
+              isRequired: true,
+              isShowedOnList: true,
+            },
+            {
+              physicalName: 'field1',
+              name: 'Field 1 Duplicate',
+              dataType: 'number',
+              isRequired: false,
+              isShowedOnList: false,
+            },
           ],
           description: 'Test description',
         },
       }
 
       await expect(
-        service.create(tenantCode, createDto, { invokeContext: mockInvokeContext })
+        service.create(tenantCode, createDto, {
+          invokeContext: mockInvokeContext,
+        }),
       ).rejects.toThrow(BadRequestException)
       await expect(
-        service.create(tenantCode, createDto, { invokeContext: mockInvokeContext })
+        service.create(tenantCode, createDto, {
+          invokeContext: mockInvokeContext,
+        }),
       ).rejects.toThrow('Physical name of fields must not be duplicated')
     })
   })
 
   describe('update', () => {
     it('should update existing setting', async () => {
-      const key: DetailDto = { pk: 'MASTER#TEST_TENANT', sk: 'MASTER_SETTING#CODE1' }
+      const key: DetailDto = {
+        pk: 'MASTER#TEST_TENANT',
+        sk: 'MASTER_SETTING#CODE1',
+      }
       const updateDto: UpdateSettingDto = {
         name: 'Updated Setting',
         attributes: {
           fields: [
-            { physicalName: 'updated_field', name: 'Updated Field', dataType: 'string', isRequired: true, isShowedOnList: true },
+            {
+              physicalName: 'updated_field',
+              name: 'Updated Field',
+              dataType: 'string',
+              isRequired: true,
+              isShowedOnList: true,
+            },
           ],
           description: 'Updated description',
         },
@@ -316,7 +364,13 @@ describe('SettingService', () => {
         isDeleted: false,
         attributes: {
           fields: [
-            { physicalName: 'original_field', name: 'Original Field', dataType: 'string', isRequired: true, isShowedOnList: true },
+            {
+              physicalName: 'original_field',
+              name: 'Original Field',
+              dataType: 'string',
+              isRequired: true,
+              isShowedOnList: true,
+            },
           ],
           description: 'Original description',
         },
@@ -333,7 +387,9 @@ describe('SettingService', () => {
       }
       commandService.publishAsync.mockResolvedValue(mockUpdateResult)
 
-      const result = await service.update(key, updateDto, { invokeContext: mockInvokeContext })
+      const result = await service.update(key, updateDto, {
+        invokeContext: mockInvokeContext,
+      })
 
       expect(dataService.getItem).toHaveBeenCalledWith(key)
       expect(commandService.publishAsync).toHaveBeenCalledWith(
@@ -344,13 +400,16 @@ describe('SettingService', () => {
         expect.objectContaining({
           source: expect.stringContaining('updateSetting'),
           invokeContext: mockInvokeContext,
-        })
+        }),
       )
       expect(result).toBeInstanceOf(SettingDataEntity)
     })
 
     it('should throw NotFoundException when setting does not exist', async () => {
-      const key: DetailDto = { pk: 'SETTING#TEST_TENANT', sk: 'SETTING#NONEXISTENT' }
+      const key: DetailDto = {
+        pk: 'SETTING#TEST_TENANT',
+        sk: 'SETTING#NONEXISTENT',
+      }
       const updateDto: UpdateSettingDto = {
         name: 'Updated Setting',
       }
@@ -358,12 +417,15 @@ describe('SettingService', () => {
       dataService.getItem.mockResolvedValue(null as any)
 
       await expect(
-        service.update(key, updateDto, { invokeContext: mockInvokeContext })
+        service.update(key, updateDto, { invokeContext: mockInvokeContext }),
       ).rejects.toThrow(NotFoundException)
     })
 
     it('should preserve existing values when update fields are not provided', async () => {
-      const key: DetailDto = { pk: 'MASTER#TEST_TENANT', sk: 'MASTER_SETTING#CODE1' }
+      const key: DetailDto = {
+        pk: 'MASTER#TEST_TENANT',
+        sk: 'MASTER_SETTING#CODE1',
+      }
       const updateDto: UpdateSettingDto = {
         name: 'Updated Name Only',
       }
@@ -380,7 +442,13 @@ describe('SettingService', () => {
         isDeleted: false,
         attributes: {
           fields: [
-            { physicalName: 'existing_field', name: 'Existing Field', dataType: 'string', isRequired: true, isShowedOnList: true },
+            {
+              physicalName: 'existing_field',
+              name: 'Existing Field',
+              dataType: 'string',
+              isRequired: true,
+              isShowedOnList: true,
+            },
           ],
           description: 'Existing description',
         },
@@ -403,17 +471,32 @@ describe('SettingService', () => {
           name: updateDto.name,
           attributes: existingData.attributes,
         }),
-        expect.any(Object)
+        expect.any(Object),
       )
     })
 
     it('should throw BadRequestException for duplicate physical names in updated fields', async () => {
-      const key: DetailDto = { pk: 'MASTER#TEST_TENANT', sk: 'MASTER_SETTING#CODE1' }
+      const key: DetailDto = {
+        pk: 'MASTER#TEST_TENANT',
+        sk: 'MASTER_SETTING#CODE1',
+      }
       const updateDto: UpdateSettingDto = {
         attributes: {
           fields: [
-            { physicalName: 'field1', name: 'Field 1', dataType: 'string', isRequired: true, isShowedOnList: true },
-            { physicalName: 'field1', name: 'Field 1 Duplicate', dataType: 'number', isRequired: false, isShowedOnList: false },
+            {
+              physicalName: 'field1',
+              name: 'Field 1',
+              dataType: 'string',
+              isRequired: true,
+              isShowedOnList: true,
+            },
+            {
+              physicalName: 'field1',
+              name: 'Field 1 Duplicate',
+              dataType: 'number',
+              isRequired: false,
+              isShowedOnList: false,
+            },
           ],
           description: 'Updated description',
         },
@@ -440,17 +523,20 @@ describe('SettingService', () => {
       dataService.getItem.mockResolvedValue(existingData)
 
       await expect(
-        service.update(key, updateDto, { invokeContext: mockInvokeContext })
+        service.update(key, updateDto, { invokeContext: mockInvokeContext }),
       ).rejects.toThrow(BadRequestException)
       await expect(
-        service.update(key, updateDto, { invokeContext: mockInvokeContext })
+        service.update(key, updateDto, { invokeContext: mockInvokeContext }),
       ).rejects.toThrow('Physical name of fields must not be duplicated')
     })
   })
 
   describe('delete', () => {
     it('should soft delete existing setting', async () => {
-      const key: DetailDto = { pk: 'MASTER#TEST_TENANT', sk: 'MASTER_SETTING#CODE1' }
+      const key: DetailDto = {
+        pk: 'MASTER#TEST_TENANT',
+        sk: 'MASTER_SETTING#CODE1',
+      }
 
       const existingData = {
         id: 'test-id',
@@ -478,7 +564,9 @@ describe('SettingService', () => {
       }
       commandService.publishAsync.mockResolvedValue(mockDeleteResult)
 
-      const result = await service.delete(key, { invokeContext: mockInvokeContext })
+      const result = await service.delete(key, {
+        invokeContext: mockInvokeContext,
+      })
 
       expect(dataService.getItem).toHaveBeenCalledWith(key)
       expect(commandService.publishAsync).toHaveBeenCalledWith(
@@ -489,23 +577,29 @@ describe('SettingService', () => {
         expect.objectContaining({
           source: expect.stringContaining('deleteSetting'),
           invokeContext: mockInvokeContext,
-        })
+        }),
       )
       expect(result).toBeInstanceOf(SettingDataEntity)
     })
 
     it('should throw NotFoundException when setting does not exist', async () => {
-      const key: DetailDto = { pk: 'SETTING#TEST_TENANT', sk: 'SETTING#NONEXISTENT' }
+      const key: DetailDto = {
+        pk: 'SETTING#TEST_TENANT',
+        sk: 'SETTING#NONEXISTENT',
+      }
 
       dataService.getItem.mockResolvedValue(null as any)
 
       await expect(
-        service.delete(key, { invokeContext: mockInvokeContext })
+        service.delete(key, { invokeContext: mockInvokeContext }),
       ).rejects.toThrow(NotFoundException)
     })
 
     it('should throw BadRequestException when setting is already deleted', async () => {
-      const key: DetailDto = { pk: 'MASTER#TEST_TENANT', sk: 'MASTER_SETTING#CODE1' }
+      const key: DetailDto = {
+        pk: 'MASTER#TEST_TENANT',
+        sk: 'MASTER_SETTING#CODE1',
+      }
 
       const deletedData = {
         id: 'test-id',
@@ -528,10 +622,10 @@ describe('SettingService', () => {
       dataService.getItem.mockResolvedValue(deletedData)
 
       await expect(
-        service.delete(key, { invokeContext: mockInvokeContext })
+        service.delete(key, { invokeContext: mockInvokeContext }),
       ).rejects.toThrow(BadRequestException)
       await expect(
-        service.delete(key, { invokeContext: mockInvokeContext })
+        service.delete(key, { invokeContext: mockInvokeContext }),
       ).rejects.toThrow('This setting is already deleted')
     })
   })
@@ -622,7 +716,11 @@ describe('SettingService', () => {
 
       const invalidFields = [
         { physicalName: 'field1', logicalName: 'Field 1', dataType: 'string' },
-        { physicalName: 'field1', logicalName: 'Field 1 Duplicate', dataType: 'number' },
+        {
+          physicalName: 'field1',
+          logicalName: 'Field 1 Duplicate',
+          dataType: 'number',
+        },
       ]
 
       expect((service as any).isValidFields(validFields)).toBe(true)

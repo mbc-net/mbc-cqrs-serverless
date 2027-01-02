@@ -4,10 +4,12 @@ import { AbstractRunner } from './abstract.runner'
 jest.mock('./abstract.runner')
 
 describe('Schematic Runner', () => {
-  const mockAbstractRunner = AbstractRunner as jest.MockedClass<typeof AbstractRunner>
+  const mockAbstractRunner = AbstractRunner as jest.MockedClass<
+    typeof AbstractRunner
+  >
   const mockRunnerInstance = {
     run: jest.fn(),
-    rawFullCommand: jest.fn()
+    rawFullCommand: jest.fn(),
   }
 
   beforeEach(() => {
@@ -27,10 +29,10 @@ describe('Schematic Runner', () => {
 
       it('should initialize AbstractRunner with correct binary path', () => {
         new SchematicRunner()
-        
+
         expect(mockAbstractRunner).toHaveBeenCalledWith(
           'node',
-          expect.arrayContaining([expect.stringContaining('schematics.js')])
+          expect.arrayContaining([expect.stringContaining('schematics.js')]),
         )
       })
     })
@@ -43,7 +45,7 @@ describe('Schematic Runner', () => {
         await runner.run('@mbc-cqrs-serverless/cli:service --name=test-service')
 
         expect(mockRunnerInstance.run).toHaveBeenCalledWith(
-          '@mbc-cqrs-serverless/cli:service --name=test-service'
+          '@mbc-cqrs-serverless/cli:service --name=test-service',
         )
       })
 
@@ -51,7 +53,8 @@ describe('Schematic Runner', () => {
         const runner = new SchematicRunner()
         mockRunnerInstance.run.mockResolvedValue(undefined)
 
-        const command = '@mbc-cqrs-serverless/cli:service --name=test-service --mode=async --schema --dry-run'
+        const command =
+          '@mbc-cqrs-serverless/cli:service --name=test-service --mode=async --schema --dry-run'
         await runner.run(command)
 
         expect(mockRunnerInstance.run).toHaveBeenCalledWith(command)
@@ -61,7 +64,8 @@ describe('Schematic Runner', () => {
         const runner = new SchematicRunner()
         mockRunnerInstance.run.mockResolvedValue(undefined)
 
-        const command = '@mbc-cqrs-serverless/cli:service --name="test service" --description="A test service"'
+        const command =
+          '@mbc-cqrs-serverless/cli:service --name="test service" --description="A test service"'
         await runner.run(command)
 
         expect(mockRunnerInstance.run).toHaveBeenCalledWith(command)
@@ -71,10 +75,13 @@ describe('Schematic Runner', () => {
     describe('Purpose: Test error handling scenarios', () => {
       it('should handle schematic execution failure', async () => {
         const runner = new SchematicRunner()
-        mockRunnerInstance.run.mockRejectedValue(new Error('Schematic execution failed'))
+        mockRunnerInstance.run.mockRejectedValue(
+          new Error('Schematic execution failed'),
+        )
 
-        await expect(runner.run('@mbc-cqrs-serverless/cli:service --name=test'))
-          .rejects.toThrow('Schematic execution failed')
+        await expect(
+          runner.run('@mbc-cqrs-serverless/cli:service --name=test'),
+        ).rejects.toThrow('Schematic execution failed')
       })
 
       it('should handle empty command string', async () => {
@@ -99,25 +106,25 @@ describe('Schematic Runner', () => {
     describe('Purpose: Test collection name handling', () => {
       it('should use node binary with schematics path', () => {
         new SchematicRunner()
-        
+
         expect(mockAbstractRunner).toHaveBeenCalledWith(
           'node',
-          expect.arrayContaining([expect.stringContaining('schematics.js')])
+          expect.arrayContaining([expect.stringContaining('schematics.js')]),
         )
       })
 
       it('should initialize with node binary and schematics path', () => {
         new SchematicRunner()
-        
+
         expect(mockAbstractRunner).toHaveBeenCalledWith(
           'node',
-          expect.arrayContaining([expect.stringContaining('schematics.js')])
+          expect.arrayContaining([expect.stringContaining('schematics.js')]),
         )
       })
 
       it('should handle binary path resolution', () => {
         new SchematicRunner()
-        
+
         expect(mockAbstractRunner).toHaveBeenCalled()
       })
     })
@@ -125,10 +132,10 @@ describe('Schematic Runner', () => {
     describe('Purpose: Test binary path resolution', () => {
       it('should resolve schematics binary path correctly', () => {
         new SchematicRunner()
-        
+
         const binaryPath = mockAbstractRunner.mock.calls[0][0]
         expect(binaryPath).toBe('node')
-        
+
         const args = mockAbstractRunner.mock.calls[0][1]
         expect(args[0]).toContain('schematics.js')
       })
@@ -138,9 +145,9 @@ describe('Schematic Runner', () => {
         process.cwd = jest.fn().mockReturnValue('/custom/working/directory')
 
         new SchematicRunner()
-        
+
         expect(mockAbstractRunner).toHaveBeenCalled()
-        
+
         process.cwd = originalCwd
       })
     })
@@ -150,10 +157,12 @@ describe('Schematic Runner', () => {
         const runner = new SchematicRunner()
         mockRunnerInstance.run.mockResolvedValue(undefined)
 
-        await runner.run('collection:schematic --option1=value1 --option2 --option3=value3')
+        await runner.run(
+          'collection:schematic --option1=value1 --option2 --option3=value3',
+        )
 
         expect(mockRunnerInstance.run).toHaveBeenCalledWith(
-          'collection:schematic --option1=value1 --option2 --option3=value3'
+          'collection:schematic --option1=value1 --option2 --option3=value3',
         )
       })
 
@@ -163,7 +172,9 @@ describe('Schematic Runner', () => {
 
         await runner.run('collection:schematic')
 
-        expect(mockRunnerInstance.run).toHaveBeenCalledWith('collection:schematic')
+        expect(mockRunnerInstance.run).toHaveBeenCalledWith(
+          'collection:schematic',
+        )
       })
 
       it('should handle commands with special characters', async () => {
@@ -173,7 +184,7 @@ describe('Schematic Runner', () => {
         await runner.run('collection:schematic --name=test-service_v2.0')
 
         expect(mockRunnerInstance.run).toHaveBeenCalledWith(
-          'collection:schematic --name=test-service_v2.0'
+          'collection:schematic --name=test-service_v2.0',
         )
       })
     })
@@ -186,7 +197,7 @@ describe('Schematic Runner', () => {
         const promises = [
           runner.run('@mbc-cqrs-serverless/cli:service --name=service1'),
           runner.run('@mbc-cqrs-serverless/cli:controller --name=controller1'),
-          runner.run('@mbc-cqrs-serverless/cli:entity --name=entity1')
+          runner.run('@mbc-cqrs-serverless/cli:entity --name=entity1'),
         ]
 
         await Promise.all(promises)
@@ -204,7 +215,7 @@ describe('Schematic Runner', () => {
         const promises = [
           runner.run('@mbc-cqrs-serverless/cli:service --name=service1'),
           runner.run('@mbc-cqrs-serverless/cli:controller --name=controller1'),
-          runner.run('@mbc-cqrs-serverless/cli:entity --name=entity1')
+          runner.run('@mbc-cqrs-serverless/cli:entity --name=entity1'),
         ]
 
         const results = await Promise.allSettled(promises)

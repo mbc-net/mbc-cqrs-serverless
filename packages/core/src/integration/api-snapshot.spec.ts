@@ -212,7 +212,9 @@ describe('API Snapshot Tests', () => {
       expect(instance).toBeInstanceOf(UserDto)
 
       // Snapshot the plain representation
-      const output = instanceToPlain(instance, { excludeExtraneousValues: true })
+      const output = instanceToPlain(instance, {
+        excludeExtraneousValues: true,
+      })
       expect(output).toMatchSnapshot()
     })
 
@@ -228,7 +230,9 @@ describe('API Snapshot Tests', () => {
       }
 
       const instance = plainToInstance(UserDto, plain)
-      const output = instanceToPlain(instance, { excludeExtraneousValues: true })
+      const output = instanceToPlain(instance, {
+        excludeExtraneousValues: true,
+      })
       expect(output).toMatchSnapshot()
     })
 
@@ -284,7 +288,9 @@ describe('API Snapshot Tests', () => {
       }
 
       const instance = plainToInstance(ContainerDto, plain)
-      const output = instanceToPlain(instance, { excludeExtraneousValues: true })
+      const output = instanceToPlain(instance, {
+        excludeExtraneousValues: true,
+      })
       expect(output).toMatchSnapshot()
     })
   })

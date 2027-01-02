@@ -74,14 +74,20 @@ describe('Utilities Demo - Cleaner Integration Tests', () => {
 
         // Using assertion utility
         assertIsNotRetriableError(error)
-        assertErrorMetadata(error, { httpStatusCode: 400, name: 'ValidationException' })
+        assertErrorMetadata(error, {
+          httpStatusCode: 400,
+          name: 'ValidationException',
+        })
       })
 
       it('should handle ProvisionedThroughputExceededException (retriable)', async () => {
-        const error = createDynamoDBError('ProvisionedThroughputExceededException', {
-          message: 'Rate exceeded',
-          retryAfterSeconds: 5,
-        })
+        const error = createDynamoDBError(
+          'ProvisionedThroughputExceededException',
+          {
+            message: 'Rate exceeded',
+            retryAfterSeconds: 5,
+          },
+        )
 
         dynamoDB.mock.on(PutItemCommand).rejects(error)
 
@@ -199,7 +205,10 @@ describe('Utilities Demo - Cleaner Integration Tests', () => {
   describe('Error Classification', () => {
     describe('DynamoDB errors', () => {
       const testCases = [
-        { name: 'ProvisionedThroughputExceededException' as const, retriable: true },
+        {
+          name: 'ProvisionedThroughputExceededException' as const,
+          retriable: true,
+        },
         { name: 'ThrottlingException' as const, retriable: true },
         { name: 'InternalServerError' as const, retriable: true },
         { name: 'ValidationException' as const, retriable: false },
@@ -298,7 +307,9 @@ describe('Utilities Demo - Cleaner Integration Tests', () => {
         },
       })
 
-      const settings = item.settings as { feature: { enabled: boolean; options: string[] } }
+      const settings = item.settings as {
+        feature: { enabled: boolean; options: string[] }
+      }
       const metadata = item.metadata as { version: number }
 
       expect(settings.feature.enabled).toBe(true)

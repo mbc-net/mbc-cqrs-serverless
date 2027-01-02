@@ -305,7 +305,9 @@ describe('Tenant Code Migration Scenarios', () => {
         return `${prefix}#${tenantCode.toLowerCase()}`
       }
 
-      expect(generateMigrationSafePk('TODO', 'MY_TENANT')).toBe('TODO#my_tenant')
+      expect(generateMigrationSafePk('TODO', 'MY_TENANT')).toBe(
+        'TODO#my_tenant',
+      )
       expect(generateMigrationSafePk('USER', 'Company_ABC')).toBe(
         'USER#company_abc',
       )

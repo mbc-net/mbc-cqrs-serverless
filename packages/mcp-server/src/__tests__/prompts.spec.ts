@@ -10,7 +10,7 @@ describe('MCP Prompts', () => {
 
       // Check CQRS guide prompt
       const cqrsGuide = prompts.find(
-        (p) => p.name === 'cqrs_implementation_guide'
+        (p) => p.name === 'cqrs_implementation_guide',
       )
       expect(cqrsGuide).toBeDefined()
       expect(cqrsGuide?.description).toContain('CQRS')
@@ -51,7 +51,7 @@ describe('MCP Prompts', () => {
         // Should have user and assistant messages
         const userMessage = result.messages.find((m) => m.role === 'user')
         const assistantMessage = result.messages.find(
-          (m) => m.role === 'assistant'
+          (m) => m.role === 'assistant',
         )
 
         expect(userMessage).toBeDefined()
@@ -67,7 +67,7 @@ describe('MCP Prompts', () => {
 
         expect(result.messages.length).toBeGreaterThan(0)
         const assistantMessage = result.messages.find(
-          (m) => m.role === 'assistant'
+          (m) => m.role === 'assistant',
         )
         expect((assistantMessage?.content as any).text).toContain('Product')
         expect((assistantMessage?.content as any).text).toContain('Entity')
@@ -92,7 +92,7 @@ describe('MCP Prompts', () => {
         expect(result.messages.length).toBeGreaterThan(0)
 
         const assistantMessage = result.messages.find(
-          (m) => m.role === 'assistant'
+          (m) => m.role === 'assistant',
         )
         expect((assistantMessage?.content as any).text).toContain('Debugging')
       })
@@ -118,7 +118,7 @@ describe('MCP Prompts', () => {
         expect(result.messages.length).toBeGreaterThan(0)
 
         const assistantMessage = result.messages.find(
-          (m) => m.role === 'assistant'
+          (m) => m.role === 'assistant',
         )
         expect((assistantMessage?.content as any).text).toContain('Migration')
       })
@@ -145,7 +145,9 @@ describe('MCP Prompts', () => {
 
         expect(result).toHaveProperty('messages')
         expect(result.messages[0].content).toHaveProperty('text')
-        expect((result.messages[0].content as any).text).toContain('Unknown prompt')
+        expect((result.messages[0].content as any).text).toContain(
+          'Unknown prompt',
+        )
       })
     })
   })

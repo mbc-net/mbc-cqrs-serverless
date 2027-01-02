@@ -281,7 +281,10 @@ describe('NestJS DI and Decorator Behavioral Tests', () => {
   describe('Exception classes', () => {
     describe('HttpException', () => {
       it('should have correct status code', () => {
-        const exception = new HttpException('Test error', HttpStatus.BAD_REQUEST)
+        const exception = new HttpException(
+          'Test error',
+          HttpStatus.BAD_REQUEST,
+        )
 
         expect(exception.getStatus()).toBe(400)
         expect(exception.getResponse()).toBe('Test error')

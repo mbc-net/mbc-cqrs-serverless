@@ -106,7 +106,9 @@ describe('DynamoDbService', () => {
         accessError.name = 'AccessDenied'
         s3Mock.on(GetObjectCommand).rejects(accessError)
 
-        await expect(s3Service.getItem('restricted-key')).rejects.toThrow('Access Denied')
+        await expect(s3Service.getItem('restricted-key')).rejects.toThrow(
+          'Access Denied',
+        )
         expect(s3Mock).toHaveReceivedCommand(GetObjectCommand)
       })
 
@@ -115,7 +117,9 @@ describe('DynamoDbService', () => {
         bucketError.name = 'NoSuchBucket'
         s3Mock.on(GetObjectCommand).rejects(bucketError)
 
-        await expect(s3Service.getItem('any-key')).rejects.toThrow('The specified bucket does not exist')
+        await expect(s3Service.getItem('any-key')).rejects.toThrow(
+          'The specified bucket does not exist',
+        )
       })
 
       it('should handle S3 object not found errors', async () => {
@@ -123,7 +127,9 @@ describe('DynamoDbService', () => {
         notFoundError.name = 'NoSuchKey'
         s3Mock.on(GetObjectCommand).rejects(notFoundError)
 
-        await expect(s3Service.getItem('non-existent-key')).rejects.toThrow('The specified key does not exist')
+        await expect(s3Service.getItem('non-existent-key')).rejects.toThrow(
+          'The specified key does not exist',
+        )
       })
 
       it('should handle network timeout errors', async () => {
@@ -131,7 +137,9 @@ describe('DynamoDbService', () => {
         timeoutError.name = 'TimeoutError'
         s3Mock.on(GetObjectCommand).rejects(timeoutError)
 
-        await expect(s3Service.getItem('timeout-key')).rejects.toThrow('Request timeout')
+        await expect(s3Service.getItem('timeout-key')).rejects.toThrow(
+          'Request timeout',
+        )
       })
 
       it('should handle malformed JSON data from S3', async () => {
@@ -161,7 +169,9 @@ describe('DynamoDbService', () => {
         s3Mock.on(PutObjectCommand).rejects(accessError)
 
         const data = { test: 'data' }
-        await expect(s3Service.putItem('restricted-upload-key', data)).rejects.toThrow('Access Denied for upload')
+        await expect(
+          s3Service.putItem('restricted-upload-key', data),
+        ).rejects.toThrow('Access Denied for upload')
       })
 
       it('should handle S3 storage quota exceeded errors', async () => {
@@ -170,7 +180,9 @@ describe('DynamoDbService', () => {
         s3Mock.on(PutObjectCommand).rejects(quotaError)
 
         const data = { large: 'data' }
-        await expect(s3Service.putItem('quota-key', data)).rejects.toThrow('Storage quota exceeded')
+        await expect(s3Service.putItem('quota-key', data)).rejects.toThrow(
+          'Storage quota exceeded',
+        )
       })
 
       it('should handle network errors during upload', async () => {
@@ -179,7 +191,9 @@ describe('DynamoDbService', () => {
         s3Mock.on(PutObjectCommand).rejects(networkError)
 
         const data = { network: 'test' }
-        await expect(s3Service.putItem('network-key', data)).rejects.toThrow('Network error')
+        await expect(s3Service.putItem('network-key', data)).rejects.toThrow(
+          'Network error',
+        )
       })
     })
   })
@@ -196,8 +210,8 @@ describe('DynamoDbService', () => {
           items: Array.from({ length: 1000 }, (_, i) => ({
             id: i,
             name: `Item ${i}`,
-            description: 'A'.repeat(100)
-          }))
+            description: 'A'.repeat(100),
+          })),
         }
         const stream = new Readable()
         stream.push(JSON.stringify(largeData))
@@ -215,7 +229,7 @@ describe('DynamoDbService', () => {
           unicode: '🚀 Unicode test ñáéíóú',
           special: 'Special chars: !@#$%^&*()',
           newlines: 'Line 1\nLine 2\rLine 3',
-          quotes: 'Single \' and double " quotes'
+          quotes: 'Single \' and double " quotes',
         }
         const stream = new Readable()
         stream.push(JSON.stringify(specialData))
@@ -235,10 +249,10 @@ describe('DynamoDbService', () => {
                 array: [1, 2, { nested: true }],
                 nullValue: null,
                 boolValue: false,
-                numberValue: 42.5
-              }
-            }
-          }
+                numberValue: 42.5,
+              },
+            },
+          },
         }
         const stream = new Readable()
         stream.push(JSON.stringify(complexData))
@@ -260,14 +274,14 @@ describe('DynamoDbService', () => {
           undefinedValue: undefined,
           emptyString: '',
           zeroValue: 0,
-          falseValue: false
+          falseValue: false,
         }
 
         const result = await s3Service.putItem('null-values-key', dataWithNulls)
         expect(s3Mock).toHaveReceivedCommandWith(PutObjectCommand, {
           Bucket: expect.any(String),
           Key: 'null-values-key',
-          Body: JSON.stringify(dataWithNulls)
+          Body: JSON.stringify(dataWithNulls),
         })
         expect(result.Key).toBe('null-values-key')
       })
@@ -278,14 +292,17 @@ describe('DynamoDbService', () => {
         const complexArray = [
           { id: 1, items: [1, 2, 3] },
           { id: 2, items: ['a', 'b', 'c'] },
-          { id: 3, nested: { deep: { value: 'test' } } }
+          { id: 3, nested: { deep: { value: 'test' } } },
         ]
 
-        const result = await s3Service.putItem('complex-array-key', complexArray)
+        const result = await s3Service.putItem(
+          'complex-array-key',
+          complexArray,
+        )
         expect(s3Mock).toHaveReceivedCommandWith(PutObjectCommand, {
           Bucket: expect.any(String),
           Key: 'complex-array-key',
-          Body: JSON.stringify(complexArray)
+          Body: JSON.stringify(complexArray),
         })
         expect(result.Key).toBe('complex-array-key')
       })
@@ -296,14 +313,14 @@ describe('DynamoDbService', () => {
         const emptyData = {
           emptyObject: {},
           emptyArray: [],
-          emptyString: ''
+          emptyString: '',
         }
 
         const result = await s3Service.putItem('empty-data-key', emptyData)
         expect(s3Mock).toHaveReceivedCommandWith(PutObjectCommand, {
           Bucket: expect.any(String),
           Key: 'empty-data-key',
-          Body: JSON.stringify(emptyData)
+          Body: JSON.stringify(emptyData),
         })
         expect(result.Key).toBe('empty-data-key')
       })
@@ -318,7 +335,7 @@ describe('DynamoDbService', () => {
   describe('Concurrent Operations', () => {
     it('should handle concurrent getItem operations', async () => {
       const testData = { concurrent: 'test' }
-      
+
       s3Mock.on(GetObjectCommand).callsFake(() => {
         const stream = new Readable()
         stream.push(JSON.stringify(testData))
@@ -327,12 +344,12 @@ describe('DynamoDbService', () => {
         return Promise.resolve({ Body: sdkStream })
       })
 
-      const promises = Array.from({ length: 5 }, (_, i) => 
-        s3Service.getItem(`concurrent-key-${i}`)
+      const promises = Array.from({ length: 5 }, (_, i) =>
+        s3Service.getItem(`concurrent-key-${i}`),
       )
 
       const results = await Promise.all(promises)
-      results.forEach(result => {
+      results.forEach((result) => {
         expect(result).toEqual(testData)
       })
       expect(s3Mock).toHaveReceivedCommandTimes(GetObjectCommand, 5)
@@ -341,8 +358,8 @@ describe('DynamoDbService', () => {
     it('should handle concurrent putItem operations', async () => {
       s3Mock.on(PutObjectCommand).resolves({})
 
-      const promises = Array.from({ length: 3 }, (_, i) => 
-        s3Service.putItem(`concurrent-upload-${i}`, { index: i })
+      const promises = Array.from({ length: 3 }, (_, i) =>
+        s3Service.putItem(`concurrent-upload-${i}`, { index: i }),
       )
 
       const results = await Promise.all(promises)
@@ -354,7 +371,7 @@ describe('DynamoDbService', () => {
 
     it('should handle mixed concurrent read and write operations', async () => {
       const readData = { read: 'data' }
-      
+
       s3Mock.on(GetObjectCommand).callsFake(() => {
         const stream = new Readable()
         stream.push(JSON.stringify(readData))
@@ -364,19 +381,19 @@ describe('DynamoDbService', () => {
       })
       s3Mock.on(PutObjectCommand).resolves({})
 
-      const readPromises = Array.from({ length: 2 }, (_, i) => 
-        s3Service.getItem(`read-key-${i}`)
+      const readPromises = Array.from({ length: 2 }, (_, i) =>
+        s3Service.getItem(`read-key-${i}`),
       )
-      const writePromises = Array.from({ length: 2 }, (_, i) => 
-        s3Service.putItem(`write-key-${i}`, { write: i })
+      const writePromises = Array.from({ length: 2 }, (_, i) =>
+        s3Service.putItem(`write-key-${i}`, { write: i }),
       )
 
       const [readResults, writeResults] = await Promise.all([
         Promise.all(readPromises),
-        Promise.all(writePromises)
+        Promise.all(writePromises),
       ])
 
-      readResults.forEach(result => {
+      readResults.forEach((result) => {
         expect(result).toEqual(readData)
       })
       writeResults.forEach((result, index) => {

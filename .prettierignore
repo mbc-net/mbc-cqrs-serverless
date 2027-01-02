@@ -1,0 +1,4 @@
+# Angular schematics templates contain EJS tags (<%= ... %>) and are not
+# valid TypeScript until rendered, so Prettier cannot parse them.
+packages/cli/schematics/lib/*/files/**
+packages/cli/schematics/lib/*/units/**

@@ -410,9 +410,12 @@ describe('Error Handling Tests', () => {
 
     it('Built-in exceptions should support cause', () => {
       const cause = new Error('Database connection failed')
-      const exception = new InternalServerErrorException('Service unavailable', {
-        cause,
-      })
+      const exception = new InternalServerErrorException(
+        'Service unavailable',
+        {
+          cause,
+        },
+      )
 
       expect(exception.cause).toBe(cause)
     })
@@ -458,7 +461,9 @@ describe('Error Handling Tests', () => {
       // All properties are still validated, but each stops at first constraint
       expect(errors.length).toBeGreaterThanOrEqual(1)
       errors.forEach((error) => {
-        expect(Object.keys(error.constraints || {}).length).toBeLessThanOrEqual(1)
+        expect(Object.keys(error.constraints || {}).length).toBeLessThanOrEqual(
+          1,
+        )
       })
     })
   })

@@ -147,7 +147,9 @@ describe('DataSettingController', () => {
 
       jest.spyOn(service, 'get').mockRejectedValue(error)
 
-      await expect(controller.getDetail(mockInvokeContext, dto)).rejects.toThrow('Data setting not found')
+      await expect(
+        controller.getDetail(mockInvokeContext, dto),
+      ).rejects.toThrow('Data setting not found')
     })
 
     it('should throw BadRequestException for mismatched tenant', async () => {
@@ -166,10 +168,10 @@ describe('DataSettingController', () => {
 
   describe('createDataSetting', () => {
     it('should create data setting successfully', async () => {
-      const createDto = { 
+      const createDto = {
         settingCode: 'NEW_DATA_SETTING',
-        name: 'New Data Setting', 
-        type: 'TEXT' 
+        name: 'New Data Setting',
+        type: 'TEXT',
       }
       const expectedResult = {
         pk: 'test-tenant#data-setting',
@@ -182,21 +184,22 @@ describe('DataSettingController', () => {
 
       jest.spyOn(service, 'create').mockResolvedValue(expectedResult as any)
 
-      const result = await controller.createDataSetting(mockInvokeContext, createDto as any)
-
-      expect(service.create).toHaveBeenCalledWith(
-        'test-tenant',
-        createDto,
-        { invokeContext: mockInvokeContext },
+      const result = await controller.createDataSetting(
+        mockInvokeContext,
+        createDto as any,
       )
+
+      expect(service.create).toHaveBeenCalledWith('test-tenant', createDto, {
+        invokeContext: mockInvokeContext,
+      })
       expect(result).toEqual(expectedResult)
     })
 
     it('should handle creation errors', async () => {
-      const createDto = { 
+      const createDto = {
         settingCode: 'NEW_DATA_SETTING',
-        name: 'New Data Setting', 
-        type: 'TEXT' 
+        name: 'New Data Setting',
+        type: 'TEXT',
       }
       const error = new Error('Creation failed')
 

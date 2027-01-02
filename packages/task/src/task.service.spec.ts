@@ -257,11 +257,7 @@ describe('TaskService', () => {
           type: 'test-task',
           name: 'Test Task',
           tenantCode: 'tenant-code',
-          input: [
-            { key: 'value1' },
-            { key: 'value2' },
-            { key: 'value3' },
-          ],
+          input: [{ key: 'value1' }, { key: 'value2' }, { key: 'value3' }],
           requestId: 'test-request-id',
           createdBy: 'test-user',
           updatedBy: 'test-user',
@@ -311,7 +307,7 @@ describe('TaskService', () => {
       ;(dynamoDbService.putItem as jest.Mock).mockRejectedValueOnce(error)
 
       await expect(service.createSubTask(mockTaskQueueEvent)).rejects.toThrow(
-        'DynamoDB putItem failed'
+        'DynamoDB putItem failed',
       )
     })
 
@@ -323,7 +319,7 @@ describe('TaskService', () => {
         .mockResolvedValueOnce(undefined)
 
       await expect(service.createSubTask(mockTaskQueueEvent)).rejects.toThrow(
-        'Partial failure'
+        'Partial failure',
       )
     })
   })
@@ -365,7 +361,7 @@ describe('TaskService', () => {
             ':typeCode': 'task-type#parent-uuid#',
           },
         },
-        undefined
+        undefined,
       )
 
       result.forEach((task, index) => {
@@ -415,7 +411,7 @@ describe('TaskService', () => {
             ':typeCode': 'task-type#parent-uuid#',
           },
         },
-        undefined
+        undefined,
       )
       expect(dynamoDbService.listItemsByPk).toHaveBeenNthCalledWith(
         2,
@@ -427,7 +423,7 @@ describe('TaskService', () => {
             ':typeCode': 'task-type#parent-uuid#',
           },
         },
-        'task-type#parent-uuid#0'
+        'task-type#parent-uuid#0',
       )
     })
 
@@ -447,7 +443,7 @@ describe('TaskService', () => {
       ;(dynamoDbService.listItemsByPk as jest.Mock).mockRejectedValue(error)
 
       await expect(service.getAllSubTask(mockSubTaskKey)).rejects.toThrow(
-        'DynamoDB listItemsByPk failed'
+        'DynamoDB listItemsByPk failed',
       )
     })
 
@@ -474,7 +470,7 @@ describe('TaskService', () => {
             ':typeCode': '#',
           },
         },
-        undefined
+        undefined,
       )
     })
   })
@@ -490,14 +486,19 @@ describe('TaskService', () => {
       const status = TaskStatusEnum.COMPLETED
       const notifyId = 'custom-notify-id'
 
-      await service.updateStepFunctionTask(mockKey, attributes, status, notifyId)
+      await service.updateStepFunctionTask(
+        mockKey,
+        attributes,
+        status,
+        notifyId,
+      )
 
       expect(dynamoDbService.updateItem).toHaveBeenCalledWith(
         mockTableName,
         mockKey,
         {
           set: { attributes, status },
-        }
+        },
       )
 
       expect(snsService.publish).toHaveBeenCalledWith({
@@ -533,7 +534,7 @@ describe('TaskService', () => {
       ;(dynamoDbService.updateItem as jest.Mock).mockRejectedValue(error)
 
       await expect(
-        service.updateStepFunctionTask(mockKey, {}, TaskStatusEnum.FAILED)
+        service.updateStepFunctionTask(mockKey, {}, TaskStatusEnum.FAILED),
       ).rejects.toThrow('DynamoDB updateItem failed')
     })
 
@@ -542,7 +543,7 @@ describe('TaskService', () => {
       ;(snsService.publish as jest.Mock).mockRejectedValue(error)
 
       await expect(
-        service.updateStepFunctionTask(mockKey, {}, TaskStatusEnum.COMPLETED)
+        service.updateStepFunctionTask(mockKey, {}, TaskStatusEnum.COMPLETED),
       ).rejects.toThrow('SNS publish failed')
     })
   })
@@ -568,7 +569,10 @@ describe('TaskService', () => {
       expect(result).toBeInstanceOf(TaskEntity)
       expect(result.pk).toBe(mockKey.pk)
       expect(result.sk).toBe(mockKey.sk)
-      expect(dynamoDbService.getItem).toHaveBeenCalledWith(mockTableName, mockKey)
+      expect(dynamoDbService.getItem).toHaveBeenCalledWith(
+        mockTableName,
+        mockKey,
+      )
     })
 
     it('should handle DynamoDB getItem failure', async () => {
@@ -576,7 +580,7 @@ describe('TaskService', () => {
       ;(dynamoDbService.getItem as jest.Mock).mockRejectedValue(error)
 
       await expect(service.getTask(mockKey)).rejects.toThrow(
-        'DynamoDB getItem failed'
+        'DynamoDB getItem failed',
       )
     })
 
@@ -608,7 +612,7 @@ describe('TaskService', () => {
         mockKey,
         {
           set: { status, attributes },
-        }
+        },
       )
 
       expect(snsService.publish).toHaveBeenCalledWith({
@@ -644,7 +648,7 @@ describe('TaskService', () => {
       ;(dynamoDbService.updateItem as jest.Mock).mockRejectedValue(error)
 
       await expect(
-        service.updateSubTaskStatus(mockKey, TaskStatusEnum.FAILED)
+        service.updateSubTaskStatus(mockKey, TaskStatusEnum.FAILED),
       ).rejects.toThrow('DynamoDB updateItem failed')
     })
 
@@ -653,7 +657,7 @@ describe('TaskService', () => {
       ;(snsService.publish as jest.Mock).mockRejectedValue(error)
 
       await expect(
-        service.updateSubTaskStatus(mockKey, TaskStatusEnum.COMPLETED)
+        service.updateSubTaskStatus(mockKey, TaskStatusEnum.COMPLETED),
       ).rejects.toThrow('SNS publish failed')
     })
   })
@@ -688,7 +692,7 @@ describe('TaskService', () => {
         undefined,
         undefined,
         undefined,
-        undefined
+        undefined,
       )
 
       result.items.forEach((item, index) => {
@@ -722,7 +726,7 @@ describe('TaskService', () => {
         undefined,
         undefined,
         undefined,
-        undefined
+        undefined,
       )
     })
 
@@ -751,25 +755,23 @@ describe('TaskService', () => {
         options.sk,
         options.startFromSk,
         options.limit,
-        options.order
+        options.order,
       )
     })
 
     it('should throw NotFoundException for invalid task type', async () => {
       await expect(
-        service.listItemsByPk('tenant-code', 'INVALID_TYPE')
+        service.listItemsByPk('tenant-code', 'INVALID_TYPE'),
       ).rejects.toThrow(NotFoundException)
 
       await expect(
-        service.listItemsByPk('tenant-code', 'INVALID_TYPE')
-      ).rejects.toThrow(
-        'The type of task, must be either "TASK" or "SFN_TASK"'
-      )
+        service.listItemsByPk('tenant-code', 'INVALID_TYPE'),
+      ).rejects.toThrow('The type of task, must be either "TASK" or "SFN_TASK"')
     })
 
     it('should throw NotFoundException for undefined task type', async () => {
       await expect(
-        service.listItemsByPk('tenant-code', undefined)
+        service.listItemsByPk('tenant-code', undefined),
       ).rejects.toThrow(NotFoundException)
     })
 
@@ -778,7 +780,7 @@ describe('TaskService', () => {
       ;(dynamoDbService.listItemsByPk as jest.Mock).mockRejectedValue(error)
 
       await expect(
-        service.listItemsByPk('tenant-code', 'TASK')
+        service.listItemsByPk('tenant-code', 'TASK'),
       ).rejects.toThrow('DynamoDB listItemsByPk failed')
     })
   })
@@ -818,7 +820,10 @@ describe('TaskService', () => {
     })
 
     it('should publish alarm for TaskQueueEvent', async () => {
-      const errorDetails = { message: 'Task execution failed', code: 'EXEC_ERROR' }
+      const errorDetails = {
+        message: 'Task execution failed',
+        code: 'EXEC_ERROR',
+      }
 
       await service.publishAlarm(mockTaskQueueEvent, errorDetails)
 
@@ -834,12 +839,15 @@ describe('TaskService', () => {
             errorMessage: errorDetails,
           },
         },
-        'arn:aws:sns:region:account:alarm-topic'
+        'arn:aws:sns:region:account:alarm-topic',
       )
     })
 
     it('should publish alarm for StepFunctionTaskEvent', async () => {
-      const errorDetails = { message: 'Step function failed', code: 'SFN_ERROR' }
+      const errorDetails = {
+        message: 'Step function failed',
+        code: 'SFN_ERROR',
+      }
 
       await service.publishAlarm(mockStepFunctionTaskEvent, errorDetails)
 
@@ -855,7 +863,7 @@ describe('TaskService', () => {
             errorMessage: errorDetails,
           },
         },
-        'arn:aws:sns:region:account:alarm-topic'
+        'arn:aws:sns:region:account:alarm-topic',
       )
     })
 
@@ -870,7 +878,7 @@ describe('TaskService', () => {
             errorMessage: errorDetails,
           },
         }),
-        'arn:aws:sns:region:account:alarm-topic'
+        'arn:aws:sns:region:account:alarm-topic',
       )
     })
 
@@ -879,7 +887,7 @@ describe('TaskService', () => {
       ;(snsService.publish as jest.Mock).mockRejectedValue(error)
 
       await expect(
-        service.publishAlarm(mockTaskQueueEvent, { error: 'test' })
+        service.publishAlarm(mockTaskQueueEvent, { error: 'test' }),
       ).rejects.toThrow('SNS publish failed')
     })
 
@@ -908,7 +916,7 @@ describe('TaskService', () => {
         expect.objectContaining({
           tenantCode: 'different-tenant',
         }),
-        'arn:aws:sns:region:account:alarm-topic'
+        'arn:aws:sns:region:account:alarm-topic',
       )
     })
   })
@@ -926,7 +934,7 @@ describe('TaskService', () => {
       ;(dynamoDbService.putItem as jest.Mock).mockRejectedValue(error)
 
       await expect(service.createTask(dto, optionsMock)).rejects.toThrow(
-        'DynamoDB putItem failed'
+        'DynamoDB putItem failed',
       )
     })
 
@@ -941,9 +949,9 @@ describe('TaskService', () => {
       const error = new Error('DynamoDB putItem failed')
       ;(dynamoDbService.putItem as jest.Mock).mockRejectedValue(error)
 
-      await expect(service.createStepFunctionTask(dto, optionsMock)).rejects.toThrow(
-        'DynamoDB putItem failed'
-      )
+      await expect(
+        service.createStepFunctionTask(dto, optionsMock),
+      ).rejects.toThrow('DynamoDB putItem failed')
     })
 
     it('should handle updateStatus DynamoDB failure', async () => {
@@ -956,7 +964,7 @@ describe('TaskService', () => {
       ;(dynamoDbService.updateItem as jest.Mock).mockRejectedValue(error)
 
       await expect(
-        service.updateStatus(key, TaskStatusEnum.COMPLETED)
+        service.updateStatus(key, TaskStatusEnum.COMPLETED),
       ).rejects.toThrow('DynamoDB updateItem failed')
     })
   })
@@ -972,7 +980,7 @@ describe('TaskService', () => {
       ;(snsService.publish as jest.Mock).mockRejectedValue(error)
 
       await expect(
-        service.updateStatus(key, TaskStatusEnum.COMPLETED)
+        service.updateStatus(key, TaskStatusEnum.COMPLETED),
       ).rejects.toThrow('SNS publish failed')
     })
 
@@ -993,7 +1001,7 @@ describe('TaskService', () => {
         Promise.all([
           service.updateStatus(key1, TaskStatusEnum.COMPLETED),
           service.updateStatus(key2, TaskStatusEnum.FAILED),
-        ])
+        ]),
       ).rejects.toThrow('SNS publish failed')
     })
   })
@@ -1089,7 +1097,7 @@ describe('TaskService', () => {
         expect.objectContaining({
           tenantCode: 'MALFORMED_PK',
         }),
-        expect.any(String)
+        expect.any(String),
       )
     })
   })

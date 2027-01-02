@@ -88,12 +88,18 @@ describe('HistoryService', () => {
       const result = await service.publish(key)
 
       expect(dataService.getItem).toHaveBeenCalledWith(key)
-      expect(ttlService.calculateTtl).toHaveBeenCalledWith('history', 'test-tenant')
-      expect(dynamoDbService.putItem).toHaveBeenCalledWith('test-history-table', expect.objectContaining({
-        ...testData,
-        sk: 'test-sk@1',
-        ttl: 86400,
-      }))
+      expect(ttlService.calculateTtl).toHaveBeenCalledWith(
+        'history',
+        'test-tenant',
+      )
+      expect(dynamoDbService.putItem).toHaveBeenCalledWith(
+        'test-history-table',
+        expect.objectContaining({
+          ...testData,
+          sk: 'test-sk@1',
+          ttl: 86400,
+        }),
+      )
       expect(result).toEqual(testData)
     })
 
@@ -126,12 +132,15 @@ describe('HistoryService', () => {
   describe('getItem', () => {
     it('should get item from DynamoDB', async () => {
       const key: DetailKey = { pk: 'TEST#test-tenant', sk: 'test-sk' }
-      
+
       dynamoDbService.getItem.mockResolvedValue(mockDataModel)
 
       const result = await service.getItem(key)
 
-      expect(dynamoDbService.getItem).toHaveBeenCalledWith('test-history-table', key)
+      expect(dynamoDbService.getItem).toHaveBeenCalledWith(
+        'test-history-table',
+        key,
+      )
       expect(result).toEqual(mockDataModel)
     })
 

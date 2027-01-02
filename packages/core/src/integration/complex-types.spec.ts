@@ -20,12 +20,7 @@ import {
   Transform,
   Type,
 } from 'class-transformer'
-import {
-  IsNumber,
-  IsString,
-  validate,
-  ValidateNested,
-} from 'class-validator'
+import { IsNumber, IsString, validate, ValidateNested } from 'class-validator'
 
 describe('Complex Type Compatibility Tests', () => {
   // ============================================================================
@@ -317,10 +312,7 @@ describe('Complex Type Compatibility Tests', () => {
       })
 
       it('should handle binary Set (BS)', () => {
-        const binarySet = [
-          new Uint8Array([1, 2]),
-          new Uint8Array([3, 4]),
-        ]
+        const binarySet = [new Uint8Array([1, 2]), new Uint8Array([3, 4])]
 
         // DynamoDB binary sets need special handling
         const dynamoItem = {
@@ -419,10 +411,15 @@ describe('Complex Type Compatibility Tests', () => {
           value: 42,
         }
 
-        expect(Object.prototype.toString.call(obj)).toBe('[object CustomObject]')
+        expect(Object.prototype.toString.call(obj)).toBe(
+          '[object CustomObject]',
+        )
 
         // Symbol.toStringTag is not marshalled
-        const marshalled = marshall({ data: obj }, { convertClassInstanceToMap: true })
+        const marshalled = marshall(
+          { data: obj },
+          { convertClassInstanceToMap: true },
+        )
         expect(marshalled.data.M.value).toEqual({ N: '42' })
       })
     })

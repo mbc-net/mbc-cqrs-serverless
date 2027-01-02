@@ -72,7 +72,9 @@ describe('SurveyTemplateController', () => {
     }).compile()
 
     controller = module.get<SurveyTemplateController>(SurveyTemplateController)
-    service = module.get(SurveyTemplateService) as jest.Mocked<SurveyTemplateService>
+    service = module.get(
+      SurveyTemplateService,
+    ) as jest.Mocked<SurveyTemplateService>
   })
 
   afterEach(() => {

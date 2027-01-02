@@ -13,7 +13,7 @@ jest.mock('path')
 describe('UI Action', () => {
   const mockCommand = {
     name: () => 'ui-common',
-    opts: () => ({})
+    opts: () => ({}),
   } as any
 
   const mockOptions = {
@@ -22,7 +22,7 @@ describe('UI Action', () => {
     auth: 'SSH',
     component: 'all',
     alias: false,
-    token: undefined
+    token: undefined,
   }
 
   beforeEach(() => {
@@ -37,16 +37,20 @@ describe('UI Action', () => {
 
       it('should handle UI action with different command names', async () => {
         const customCommand = { ...mockCommand, name: () => 'ui' }
-        await expect(uiAction(mockOptions, customCommand)).resolves.not.toThrow()
+        await expect(
+          uiAction(mockOptions, customCommand),
+        ).resolves.not.toThrow()
       })
 
       it('should handle UI action with custom options', async () => {
         const customOptions = {
           ...mockOptions,
           component: 'appsync',
-          branch: 'develop'
+          branch: 'develop',
         }
-        await expect(uiAction(customOptions, mockCommand)).resolves.not.toThrow()
+        await expect(
+          uiAction(customOptions, mockCommand),
+        ).resolves.not.toThrow()
       })
     })
 
@@ -54,9 +58,11 @@ describe('UI Action', () => {
       it('should handle invalid component option', async () => {
         const invalidComponentOptions = {
           ...mockOptions,
-          component: 'invalid-component'
+          component: 'invalid-component',
         }
-        await expect(uiAction(invalidComponentOptions, mockCommand)).resolves.not.toThrow()
+        await expect(
+          uiAction(invalidComponentOptions, mockCommand),
+        ).resolves.not.toThrow()
       })
 
       it('should handle missing options', async () => {
@@ -73,7 +79,7 @@ describe('UI Action', () => {
         const httpsOptions = {
           ...mockOptions,
           auth: 'HTTPS',
-          token: 'user:token123'
+          token: 'user:token123',
         }
         await expect(uiAction(httpsOptions, mockCommand)).resolves.not.toThrow()
       })
@@ -81,7 +87,7 @@ describe('UI Action', () => {
       it('should handle SSH authentication', async () => {
         const sshOptions = {
           ...mockOptions,
-          auth: 'SSH'
+          auth: 'SSH',
         }
         await expect(uiAction(sshOptions, mockCommand)).resolves.not.toThrow()
       })
@@ -90,9 +96,11 @@ describe('UI Action', () => {
         const httpsTokenOptions = {
           ...mockOptions,
           auth: 'HTTPS - Token',
-          token: 'user:token123'
+          token: 'user:token123',
         }
-        await expect(uiAction(httpsTokenOptions, mockCommand)).resolves.not.toThrow()
+        await expect(
+          uiAction(httpsTokenOptions, mockCommand),
+        ).resolves.not.toThrow()
       })
     })
 
@@ -100,7 +108,7 @@ describe('UI Action', () => {
       it('should handle all components installation', async () => {
         const allOptions = {
           ...mockOptions,
-          component: 'all'
+          component: 'all',
         }
         await expect(uiAction(allOptions, mockCommand)).resolves.not.toThrow()
       })
@@ -108,17 +116,21 @@ describe('UI Action', () => {
       it('should handle specific component installation', async () => {
         const componentOptions = {
           ...mockOptions,
-          component: 'component'
+          component: 'component',
         }
-        await expect(uiAction(componentOptions, mockCommand)).resolves.not.toThrow()
+        await expect(
+          uiAction(componentOptions, mockCommand),
+        ).resolves.not.toThrow()
       })
 
       it('should handle appsync component installation', async () => {
         const appsyncOptions = {
           ...mockOptions,
-          component: 'appsync'
+          component: 'appsync',
         }
-        await expect(uiAction(appsyncOptions, mockCommand)).resolves.not.toThrow()
+        await expect(
+          uiAction(appsyncOptions, mockCommand),
+        ).resolves.not.toThrow()
       })
     })
 
@@ -126,7 +138,11 @@ describe('UI Action', () => {
       const destDir = '/work/src/common'
       const removed = () =>
         (rm as jest.Mock).mock.calls.map(([target, options]) => {
-          expect(options).toEqual({ recursive: true, force: true, maxRetries: 10 })
+          expect(options).toEqual({
+            recursive: true,
+            force: true,
+            maxRetries: 10,
+          })
           return target
         })
 
@@ -160,7 +176,10 @@ describe('UI Action', () => {
 
       it('removes .git and the cloned package.json for all components', async () => {
         await uiAction({ ...mockOptions, component: 'all' }, mockCommand)
-        expect(removed()).toEqual([`${destDir}/.git`, `${destDir}/package.json`])
+        expect(removed()).toEqual([
+          `${destDir}/.git`,
+          `${destDir}/package.json`,
+        ])
       })
 
       it('also removes appsync when only components are requested', async () => {
@@ -175,9 +194,15 @@ describe('UI Action', () => {
       it('also removes component folders when only appsync is requested', async () => {
         await uiAction({ ...mockOptions, component: 'appsync' }, mockCommand)
         expect(removed()).toEqual(
-          ['.git', 'components', 'lib', 'modules', 'styles', 'types', 'package.json'].map(
-            (name) => `${destDir}/${name}`,
-          ),
+          [
+            '.git',
+            'components',
+            'lib',
+            'modules',
+            'styles',
+            'types',
+            'package.json',
+          ].map((name) => `${destDir}/${name}`),
         )
       })
     })
@@ -186,23 +211,27 @@ describe('UI Action', () => {
       it('should handle custom branch', async () => {
         const customBranchOptions = {
           ...mockOptions,
-          branch: 'develop'
+          branch: 'develop',
         }
-        await expect(uiAction(customBranchOptions, mockCommand)).resolves.not.toThrow()
+        await expect(
+          uiAction(customBranchOptions, mockCommand),
+        ).resolves.not.toThrow()
       })
 
       it('should handle custom path directory', async () => {
         const customPathOptions = {
           ...mockOptions,
-          pathDir: './custom/path'
+          pathDir: './custom/path',
         }
-        await expect(uiAction(customPathOptions, mockCommand)).resolves.not.toThrow()
+        await expect(
+          uiAction(customPathOptions, mockCommand),
+        ).resolves.not.toThrow()
       })
 
       it('should handle alias option', async () => {
         const aliasOptions = {
           ...mockOptions,
-          alias: true
+          alias: true,
         }
         await expect(uiAction(aliasOptions, mockCommand)).resolves.not.toThrow()
       })
@@ -213,9 +242,9 @@ describe('UI Action', () => {
         const promises = [
           uiAction(mockOptions, mockCommand),
           uiAction(mockOptions, mockCommand),
-          uiAction(mockOptions, mockCommand)
+          uiAction(mockOptions, mockCommand),
         ]
-        
+
         await expect(Promise.all(promises)).resolves.not.toThrow()
       })
 
@@ -223,10 +252,10 @@ describe('UI Action', () => {
         const results = await Promise.all([
           uiAction(mockOptions, mockCommand),
           uiAction(mockOptions, mockCommand),
-          uiAction(mockOptions, mockCommand)
+          uiAction(mockOptions, mockCommand),
         ])
 
-        results.forEach(result => {
+        results.forEach((result) => {
           expect(result).toBeUndefined()
         })
       })

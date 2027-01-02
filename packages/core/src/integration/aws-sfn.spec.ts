@@ -33,14 +33,16 @@ describe('AWS Step Functions Client Commands', () => {
     describe('Input Parameters - stateMachineArn, input', () => {
       it('should send StartExecutionCommand with stateMachineArn and input', async () => {
         // Arrange
-        const executionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:execution-1'
+        const executionArn =
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:execution-1'
         sfnMock.on(StartExecutionCommand).resolves({
           executionArn,
           startDate: new Date('2024-01-15T10:30:00Z'),
         })
 
         const params = {
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           input: JSON.stringify({ orderId: '12345', action: 'process' }),
         }
 
@@ -49,7 +51,8 @@ describe('AWS Step Functions Client Commands', () => {
 
         // Assert
         expect(sfnMock).toHaveReceivedCommandWith(StartExecutionCommand, {
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           input: JSON.stringify({ orderId: '12345', action: 'process' }),
         })
       })
@@ -63,7 +66,8 @@ describe('AWS Step Functions Client Commands', () => {
         })
 
         const params = {
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           name: executionName,
           input: JSON.stringify({ orderId: '12345' }),
         }
@@ -80,13 +84,16 @@ describe('AWS Step Functions Client Commands', () => {
       it('should send StartExecutionCommand with traceHeader for X-Ray tracing', async () => {
         // Arrange
         sfnMock.on(StartExecutionCommand).resolves({
-          executionArn: 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:traced-execution',
+          executionArn:
+            'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:traced-execution',
           startDate: new Date(),
         })
 
-        const traceHeader = 'Root=1-5f4a0a0a-0000000000000000;Parent=0000000000000000;Sampled=1'
+        const traceHeader =
+          'Root=1-5f4a0a0a-0000000000000000;Parent=0000000000000000;Sampled=1'
         const params = {
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           input: JSON.stringify({ data: 'value' }),
           traceHeader,
         }
@@ -103,7 +110,8 @@ describe('AWS Step Functions Client Commands', () => {
       it('should send StartExecutionCommand with complex input object', async () => {
         // Arrange
         sfnMock.on(StartExecutionCommand).resolves({
-          executionArn: 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:complex-input',
+          executionArn:
+            'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:complex-input',
           startDate: new Date(),
         })
 
@@ -127,7 +135,8 @@ describe('AWS Step Functions Client Commands', () => {
         }
 
         const params = {
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:DataSyncStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:DataSyncStateMachine',
           input: JSON.stringify(complexInput),
         }
 
@@ -143,12 +152,14 @@ describe('AWS Step Functions Client Commands', () => {
       it('should send StartExecutionCommand without input (optional)', async () => {
         // Arrange
         sfnMock.on(StartExecutionCommand).resolves({
-          executionArn: 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:no-input',
+          executionArn:
+            'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:no-input',
           startDate: new Date(),
         })
 
         const params = {
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
         }
 
         // Act
@@ -156,7 +167,8 @@ describe('AWS Step Functions Client Commands', () => {
 
         // Assert
         expect(sfnMock).toHaveReceivedCommandWith(StartExecutionCommand, {
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
         })
       })
     })
@@ -164,7 +176,8 @@ describe('AWS Step Functions Client Commands', () => {
     describe('Return Values - executionArn', () => {
       it('should return executionArn on successful start', async () => {
         // Arrange
-        const expectedExecutionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:execution-abc123'
+        const expectedExecutionArn =
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:execution-abc123'
         const startDate = new Date('2024-01-15T10:30:00Z')
         sfnMock.on(StartExecutionCommand).resolves({
           executionArn: expectedExecutionArn,
@@ -174,7 +187,8 @@ describe('AWS Step Functions Client Commands', () => {
         // Act
         const result = await client.send(
           new StartExecutionCommand({
-            stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+            stateMachineArn:
+              'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
             input: JSON.stringify({ data: 'value' }),
           }),
         )
@@ -195,7 +209,8 @@ describe('AWS Step Functions Client Commands', () => {
         // Act
         const result = await client.send(
           new StartExecutionCommand({
-            stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:OrderProcessing',
+            stateMachineArn:
+              'arn:aws:states:ap-northeast-1:123456789012:stateMachine:OrderProcessing',
             name: customName,
             input: JSON.stringify({ orderId: '12345' }),
           }),
@@ -208,7 +223,8 @@ describe('AWS Step Functions Client Commands', () => {
       it('should return $metadata with httpStatusCode', async () => {
         // Arrange
         sfnMock.on(StartExecutionCommand).resolves({
-          executionArn: 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:exec-1',
+          executionArn:
+            'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:exec-1',
           startDate: new Date(),
           $metadata: { httpStatusCode: 200 },
         })
@@ -216,7 +232,8 @@ describe('AWS Step Functions Client Commands', () => {
         // Act
         const result = await client.send(
           new StartExecutionCommand({
-            stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+            stateMachineArn:
+              'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           }),
         )
 
@@ -236,7 +253,8 @@ describe('AWS Step Functions Client Commands', () => {
         await expect(
           client.send(
             new StartExecutionCommand({
-              stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:NonExistent',
+              stateMachineArn:
+                'arn:aws:states:ap-northeast-1:123456789012:stateMachine:NonExistent',
               input: JSON.stringify({ data: 'value' }),
             }),
           ),
@@ -253,7 +271,8 @@ describe('AWS Step Functions Client Commands', () => {
         await expect(
           client.send(
             new StartExecutionCommand({
-              stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+              stateMachineArn:
+                'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
               name: 'duplicate-execution-name',
               input: JSON.stringify({ data: 'value' }),
             }),
@@ -288,7 +307,8 @@ describe('AWS Step Functions Client Commands', () => {
         await expect(
           client.send(
             new StartExecutionCommand({
-              stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+              stateMachineArn:
+                'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
               input: 'not valid json {',
             }),
           ),
@@ -305,7 +325,8 @@ describe('AWS Step Functions Client Commands', () => {
         await expect(
           client.send(
             new StartExecutionCommand({
-              stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+              stateMachineArn:
+                'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
               input: JSON.stringify({ data: 'value' }),
             }),
           ),
@@ -322,7 +343,8 @@ describe('AWS Step Functions Client Commands', () => {
         await expect(
           client.send(
             new StartExecutionCommand({
-              stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+              stateMachineArn:
+                'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
               name: 'invalid/name/with/slashes',
               input: JSON.stringify({ data: 'value' }),
             }),
@@ -339,10 +361,12 @@ describe('AWS Step Functions Client Commands', () => {
     describe('Input Parameters - executionArn', () => {
       it('should send DescribeExecutionCommand with executionArn', async () => {
         // Arrange
-        const executionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:execution-1'
+        const executionArn =
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:execution-1'
         sfnMock.on(DescribeExecutionCommand).resolves({
           executionArn,
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           status: ExecutionStatus.SUCCEEDED,
           startDate: new Date(),
         })
@@ -364,11 +388,13 @@ describe('AWS Step Functions Client Commands', () => {
     describe('Return Values - Status Check', () => {
       it('should return RUNNING status for in-progress execution', async () => {
         // Arrange
-        const executionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:running-exec'
+        const executionArn =
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:running-exec'
         const startDate = new Date('2024-01-15T10:30:00Z')
         sfnMock.on(DescribeExecutionCommand).resolves({
           executionArn,
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           name: 'running-exec',
           status: ExecutionStatus.RUNNING,
           startDate,
@@ -392,14 +418,16 @@ describe('AWS Step Functions Client Commands', () => {
 
       it('should return SUCCEEDED status with output for completed execution', async () => {
         // Arrange
-        const executionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:succeeded-exec'
+        const executionArn =
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:succeeded-exec'
         const startDate = new Date('2024-01-15T10:30:00Z')
         const stopDate = new Date('2024-01-15T10:35:00Z')
         const output = { result: 'success', processedItems: 10 }
 
         sfnMock.on(DescribeExecutionCommand).resolves({
           executionArn,
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           name: 'succeeded-exec',
           status: ExecutionStatus.SUCCEEDED,
           startDate,
@@ -424,17 +452,22 @@ describe('AWS Step Functions Client Commands', () => {
 
       it('should return FAILED status with error details', async () => {
         // Arrange
-        const executionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:failed-exec'
+        const executionArn =
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:failed-exec'
         sfnMock.on(DescribeExecutionCommand).resolves({
           executionArn,
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           name: 'failed-exec',
           status: ExecutionStatus.FAILED,
           startDate: new Date('2024-01-15T10:30:00Z'),
           stopDate: new Date('2024-01-15T10:32:00Z'),
           input: JSON.stringify({ orderId: '12345' }),
           error: 'States.TaskFailed',
-          cause: JSON.stringify({ errorMessage: 'Lambda function failed', errorType: 'LambdaException' }),
+          cause: JSON.stringify({
+            errorMessage: 'Lambda function failed',
+            errorType: 'LambdaException',
+          }),
         })
 
         // Act
@@ -448,15 +481,19 @@ describe('AWS Step Functions Client Commands', () => {
         expect(result.status).toBe(ExecutionStatus.FAILED)
         expect(result.error).toBe('States.TaskFailed')
         expect(result.cause).toBeDefined()
-        expect(JSON.parse(result.cause!).errorMessage).toBe('Lambda function failed')
+        expect(JSON.parse(result.cause!).errorMessage).toBe(
+          'Lambda function failed',
+        )
       })
 
       it('should return TIMED_OUT status', async () => {
         // Arrange
-        const executionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:timeout-exec'
+        const executionArn =
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:timeout-exec'
         sfnMock.on(DescribeExecutionCommand).resolves({
           executionArn,
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           name: 'timeout-exec',
           status: ExecutionStatus.TIMED_OUT,
           startDate: new Date('2024-01-15T10:30:00Z'),
@@ -479,10 +516,12 @@ describe('AWS Step Functions Client Commands', () => {
 
       it('should return ABORTED status for stopped execution', async () => {
         // Arrange
-        const executionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:aborted-exec'
+        const executionArn =
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:aborted-exec'
         sfnMock.on(DescribeExecutionCommand).resolves({
           executionArn,
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           name: 'aborted-exec',
           status: ExecutionStatus.ABORTED,
           startDate: new Date('2024-01-15T10:30:00Z'),
@@ -504,10 +543,12 @@ describe('AWS Step Functions Client Commands', () => {
 
       it('should return PENDING_REDRIVE status', async () => {
         // Arrange
-        const executionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:pending-redrive'
+        const executionArn =
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:pending-redrive'
         sfnMock.on(DescribeExecutionCommand).resolves({
           executionArn,
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           name: 'pending-redrive',
           status: ExecutionStatus.PENDING_REDRIVE,
           startDate: new Date('2024-01-15T10:30:00Z'),
@@ -526,7 +567,8 @@ describe('AWS Step Functions Client Commands', () => {
 
       it('should return input data as stored', async () => {
         // Arrange
-        const executionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:input-test'
+        const executionArn =
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:input-test'
         const inputData = {
           pk: 'tenantCode#entity',
           sk: 'item-123@1',
@@ -536,7 +578,8 @@ describe('AWS Step Functions Client Commands', () => {
         }
         sfnMock.on(DescribeExecutionCommand).resolves({
           executionArn,
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           status: ExecutionStatus.SUCCEEDED,
           startDate: new Date(),
           input: JSON.stringify(inputData),
@@ -570,7 +613,8 @@ describe('AWS Step Functions Client Commands', () => {
         await expect(
           client.send(
             new DescribeExecutionCommand({
-              executionArn: 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:non-existent',
+              executionArn:
+                'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:non-existent',
             }),
           ),
         ).rejects.toThrow('Execution Does Not Exist')
@@ -601,7 +645,8 @@ describe('AWS Step Functions Client Commands', () => {
     describe('Input Parameters - Stop Execution', () => {
       it('should send StopExecutionCommand with executionArn', async () => {
         // Arrange
-        const executionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:running-exec'
+        const executionArn =
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:running-exec'
         sfnMock.on(StopExecutionCommand).resolves({
           stopDate: new Date('2024-01-15T10:35:00Z'),
         })
@@ -621,7 +666,8 @@ describe('AWS Step Functions Client Commands', () => {
 
       it('should send StopExecutionCommand with error and cause', async () => {
         // Arrange
-        const executionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:to-stop'
+        const executionArn =
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:to-stop'
         sfnMock.on(StopExecutionCommand).resolves({
           stopDate: new Date(),
         })
@@ -645,7 +691,8 @@ describe('AWS Step Functions Client Commands', () => {
 
       it('should send StopExecutionCommand with structured cause', async () => {
         // Arrange
-        const executionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:structured-stop'
+        const executionArn =
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:structured-stop'
         sfnMock.on(StopExecutionCommand).resolves({
           stopDate: new Date(),
         })
@@ -678,7 +725,8 @@ describe('AWS Step Functions Client Commands', () => {
     describe('Return Values - Stop Execution', () => {
       it('should return stopDate on successful stop', async () => {
         // Arrange
-        const executionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:stop-test'
+        const executionArn =
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:stop-test'
         const stopDate = new Date('2024-01-15T10:35:00Z')
         sfnMock.on(StopExecutionCommand).resolves({
           stopDate,
@@ -705,7 +753,8 @@ describe('AWS Step Functions Client Commands', () => {
         // Act
         const result = await client.send(
           new StopExecutionCommand({
-            executionArn: 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:stop-test',
+            executionArn:
+              'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:stop-test',
           }),
         )
 
@@ -725,7 +774,8 @@ describe('AWS Step Functions Client Commands', () => {
         await expect(
           client.send(
             new StopExecutionCommand({
-              executionArn: 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:non-existent',
+              executionArn:
+                'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:non-existent',
             }),
           ),
         ).rejects.toThrow('Execution Does Not Exist')
@@ -756,7 +806,8 @@ describe('AWS Step Functions Client Commands', () => {
         // Act
         const result = await client.send(
           new StopExecutionCommand({
-            executionArn: 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:already-completed',
+            executionArn:
+              'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:already-completed',
           }),
         )
 
@@ -773,7 +824,8 @@ describe('AWS Step Functions Client Commands', () => {
     it('should handle concurrent StartExecutionCommand calls', async () => {
       // Arrange
       sfnMock.on(StartExecutionCommand).resolves({
-        executionArn: 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:concurrent',
+        executionArn:
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:concurrent',
         startDate: new Date(),
       })
 
@@ -781,7 +833,8 @@ describe('AWS Step Functions Client Commands', () => {
       const promises = Array.from({ length: 5 }, (_, i) =>
         client.send(
           new StartExecutionCommand({
-            stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+            stateMachineArn:
+              'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
             name: `concurrent-exec-${i}`,
             input: JSON.stringify({ index: i }),
           }),
@@ -809,7 +862,8 @@ describe('AWS Step Functions Client Commands', () => {
       // Act
       const result = await client.send(
         new StartExecutionCommand({
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           name: longName,
           input: JSON.stringify({ data: 'value' }),
         }),
@@ -830,14 +884,16 @@ describe('AWS Step Functions Client Commands', () => {
       }
 
       sfnMock.on(StartExecutionCommand).resolves({
-        executionArn: 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:large-input',
+        executionArn:
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:large-input',
         startDate: new Date(),
       })
 
       // Act
       const result = await client.send(
         new StartExecutionCommand({
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           input: JSON.stringify(largeInput),
         }),
       )
@@ -851,28 +907,33 @@ describe('AWS Step Functions Client Commands', () => {
 
     it('should poll execution status until completion', async () => {
       // Arrange - simulate status progression
-      const executionArn = 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:polling-test'
+      const executionArn =
+        'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:polling-test'
 
       // Chain resolvesOnce calls for sequential responses
-      sfnMock.on(DescribeExecutionCommand)
+      sfnMock
+        .on(DescribeExecutionCommand)
         // First call: RUNNING
         .resolvesOnce({
           executionArn,
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           status: ExecutionStatus.RUNNING,
           startDate: new Date(),
         })
         // Second call: RUNNING
         .resolvesOnce({
           executionArn,
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           status: ExecutionStatus.RUNNING,
           startDate: new Date(),
         })
         // Third call: SUCCEEDED
         .resolves({
           executionArn,
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           status: ExecutionStatus.SUCCEEDED,
           startDate: new Date(),
           stopDate: new Date(),
@@ -880,9 +941,15 @@ describe('AWS Step Functions Client Commands', () => {
         })
 
       // Act - simulate polling
-      const result1 = await client.send(new DescribeExecutionCommand({ executionArn }))
-      const result2 = await client.send(new DescribeExecutionCommand({ executionArn }))
-      const result3 = await client.send(new DescribeExecutionCommand({ executionArn }))
+      const result1 = await client.send(
+        new DescribeExecutionCommand({ executionArn }),
+      )
+      const result2 = await client.send(
+        new DescribeExecutionCommand({ executionArn }),
+      )
+      const result3 = await client.send(
+        new DescribeExecutionCommand({ executionArn }),
+      )
 
       // Assert
       expect(result1.status).toBe(ExecutionStatus.RUNNING)
@@ -894,14 +961,16 @@ describe('AWS Step Functions Client Commands', () => {
     it('should handle express state machine execution', async () => {
       // Express state machines have synchronous executions with immediate results
       sfnMock.on(StartExecutionCommand).resolves({
-        executionArn: 'arn:aws:states:ap-northeast-1:123456789012:express:ExpressStateMachine:execution-id:random-id',
+        executionArn:
+          'arn:aws:states:ap-northeast-1:123456789012:express:ExpressStateMachine:execution-id:random-id',
         startDate: new Date(),
       })
 
       // Act
       const result = await client.send(
         new StartExecutionCommand({
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:ExpressStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:ExpressStateMachine',
           input: JSON.stringify({ data: 'express' }),
         }),
       )
@@ -919,14 +988,16 @@ describe('AWS Step Functions Client Commands', () => {
       }
 
       sfnMock.on(StartExecutionCommand).resolves({
-        executionArn: 'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:special-chars',
+        executionArn:
+          'arn:aws:states:ap-northeast-1:123456789012:execution:MyStateMachine:special-chars',
         startDate: new Date(),
       })
 
       // Act
       const result = await client.send(
         new StartExecutionCommand({
-          stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
+          stateMachineArn:
+            'arn:aws:states:ap-northeast-1:123456789012:stateMachine:MyStateMachine',
           input: JSON.stringify(specialInput),
         }),
       )

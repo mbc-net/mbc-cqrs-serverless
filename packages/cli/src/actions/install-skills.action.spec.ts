@@ -31,7 +31,9 @@ const mockExistsSync = existsSync as jest.MockedFunction<typeof existsSync>
 const mockMkdirSync = mkdirSync as jest.MockedFunction<typeof mkdirSync>
 const mockCpSync = cpSync as jest.MockedFunction<typeof cpSync>
 const mockReaddirSync = readdirSync as jest.MockedFunction<typeof readdirSync>
-const mockReadFileSync = readFileSync as jest.MockedFunction<typeof readFileSync>
+const mockReadFileSync = readFileSync as jest.MockedFunction<
+  typeof readFileSync
+>
 const mockWriteFileSync = writeFileSync as jest.MockedFunction<
   typeof writeFileSync
 >
@@ -223,16 +225,16 @@ describe('Install Skills Action', () => {
           .mockReturnValueOnce(true) // getSkillsSourcePath finds it
           .mockReturnValueOnce(false) // but verification fails
 
-        await expect(
-          installSkillsAction({}, mockCommand),
-        ).rejects.toThrow('Skills source directory not found')
+        await expect(installSkillsAction({}, mockCommand)).rejects.toThrow(
+          'Skills source directory not found',
+        )
       })
 
       it('should handle undefined command', async () => {
         mockExistsSync.mockReturnValue(true)
-        await expect(
-          installSkillsAction({}, undefined as any),
-        ).rejects.toThrow('Command is required')
+        await expect(installSkillsAction({}, undefined as any)).rejects.toThrow(
+          'Command is required',
+        )
       })
     })
 
@@ -334,9 +336,7 @@ describe('Install Skills Action', () => {
     describe('getPackageVersion', () => {
       it('should return version from package.json', () => {
         mockExistsSync.mockReturnValue(true)
-        mockReadFileSync.mockReturnValue(
-          JSON.stringify({ version: '1.0.25' }),
-        )
+        mockReadFileSync.mockReturnValue(JSON.stringify({ version: '1.0.25' }))
 
         const version = getPackageVersion('/source/skills')
 
@@ -513,7 +513,10 @@ describe('Install Skills Action', () => {
         const options = { check: true }
         // First call for source path check, second for version file check (false)
         mockExistsSync.mockImplementation((p: any) => {
-          if (p.includes('mcp-server/skills') || p.includes('mcp-server\\skills')) {
+          if (
+            p.includes('mcp-server/skills') ||
+            p.includes('mcp-server\\skills')
+          ) {
             return true
           }
           if (p.includes(VERSION_FILE_NAME)) {

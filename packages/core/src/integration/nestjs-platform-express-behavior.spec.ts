@@ -60,7 +60,10 @@ describe('NestJS Platform Express Behavioral Tests', () => {
 
       @Post()
       @HttpCode(HttpStatus.CREATED)
-      create(@Body() body: { name: string }): { created: boolean; name: string } {
+      create(@Body() body: { name: string }): {
+        created: boolean
+        name: string
+      } {
         return { created: true, name: body.name }
       }
     }

@@ -134,7 +134,9 @@ describe('Tenant Code Normalization - Data Operations', () => {
       const createCtx = createMockContext({
         sub: 'user-123',
         'custom:tenant': 'MY_TENANT',
-        'custom:roles': JSON.stringify([{ tenant: 'my_tenant', role: 'admin' }]),
+        'custom:roles': JSON.stringify([
+          { tenant: 'my_tenant', role: 'admin' },
+        ]),
       })
 
       const createUserContext = getUserContext(createCtx)
@@ -170,7 +172,9 @@ describe('Tenant Code Normalization - Data Operations', () => {
       const readCtx = createMockContext({
         sub: 'user-123',
         'custom:tenant': 'MY_TENANT',
-        'custom:roles': JSON.stringify([{ tenant: 'MY_TENANT', role: 'admin' }]),
+        'custom:roles': JSON.stringify([
+          { tenant: 'MY_TENANT', role: 'admin' },
+        ]),
       })
 
       const readUserContext = getUserContext(readCtx)
@@ -351,7 +355,9 @@ describe('Tenant Code in Entity Fields', () => {
       const ctx = createMockContext({
         sub: 'user-123',
         'custom:tenant': 'MY_COMPANY',
-        'custom:roles': JSON.stringify([{ tenant: 'my_company', role: 'admin' }]),
+        'custom:roles': JSON.stringify([
+          { tenant: 'my_company', role: 'admin' },
+        ]),
       })
 
       const userContext = getUserContext(ctx)

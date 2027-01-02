@@ -24,11 +24,11 @@ export class SubTaskQueueEventHandler
 
     const subTasks = await this.taskService.getAllSubTask(task) // children key
 
-    console.log('subTasks', subTasks)
+    this.logger.debug('subTasks', subTasks)
 
     const taskStatus = await this.taskService.formatTaskStatus(subTasks)
 
-    console.log('taskStatus', taskStatus)
+    this.logger.debug('taskStatus', taskStatus)
 
     await this.taskService.updateStepFunctionTask(
       {

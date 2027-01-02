@@ -556,7 +556,9 @@ describe('class-validator Behavioral Tests', () => {
       expect(errors.length).toBeGreaterThanOrEqual(1)
       // Each error should have at most 1 constraint
       errors.forEach((error) => {
-        expect(Object.keys(error.constraints || {}).length).toBeLessThanOrEqual(1)
+        expect(Object.keys(error.constraints || {}).length).toBeLessThanOrEqual(
+          1,
+        )
       })
     })
 

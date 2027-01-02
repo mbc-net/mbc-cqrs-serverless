@@ -291,11 +291,14 @@ describe('@nestjs/config Behavioral Tests', () => {
     }
 
     it('should support typed get with interface', async () => {
-      const dbConfig = registerAs('db', (): DatabaseConfig => ({
-        host: 'localhost',
-        port: 5432,
-        database: 'test',
-      }))
+      const dbConfig = registerAs(
+        'db',
+        (): DatabaseConfig => ({
+          host: 'localhost',
+          port: 5432,
+          database: 'test',
+        }),
+      )
 
       const module: TestingModule = await Test.createTestingModule({
         imports: [

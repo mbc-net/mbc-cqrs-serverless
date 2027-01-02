@@ -551,7 +551,9 @@ describe('DateTime Handling Tests', () => {
     describe('ISO 8601 duration format', () => {
       // Helper to parse ISO 8601 duration
       const parseDuration = (duration: string): number => {
-        const match = duration.match(/P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/)
+        const match = duration.match(
+          /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/,
+        )
         if (!match) return 0
 
         const days = parseInt(match[1] || '0', 10)

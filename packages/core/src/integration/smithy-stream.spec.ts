@@ -224,7 +224,7 @@ describe('Smithy Stream Utility Tests', () => {
 
       it('should handle binary file-like content', async () => {
         // Simulate PDF header
-        const pdfHeader = Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2D]) // %PDF-
+        const pdfHeader = Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2d]) // %PDF-
 
         const readable = new Readable()
         readable.push(pdfHeader)
@@ -336,7 +336,9 @@ describe('Smithy Stream Utility Tests', () => {
 
         const sdkStream = sdkStreamMixin(readable)
 
-        await expect(sdkStream.transformToString()).rejects.toThrow('Stream error')
+        await expect(sdkStream.transformToString()).rejects.toThrow(
+          'Stream error',
+        )
       })
 
       it('should handle destroyed stream with error', async () => {

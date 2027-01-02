@@ -109,7 +109,7 @@ export class CommandFinishedHandler
       }
 
       return payload
-    } catch (error) {
+    } catch {
       this.logger.error('Failed to parse event body as JSON', body)
       return null
     }

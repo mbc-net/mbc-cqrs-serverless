@@ -68,7 +68,8 @@ describe('EventService', () => {
           {
             EventSource: 'aws:sns',
             EventVersion: '1.0',
-            EventSubscriptionArn: 'arn:aws:sns:us-east-1:123456789012:test-topic',
+            EventSubscriptionArn:
+              'arn:aws:sns:us-east-1:123456789012:test-topic',
             Sns: {
               Type: 'Notification',
               MessageId: 'test-message-id',
@@ -105,7 +106,9 @@ describe('EventService', () => {
       service.eventFactory = mockEventFactory
       mockEventFactory.transformSns.mockRejectedValue(error)
 
-      await expect(service.handleSnsEvent(mockSnsEvent)).rejects.toThrow('Transform failed')
+      await expect(service.handleSnsEvent(mockSnsEvent)).rejects.toThrow(
+        'Transform failed',
+      )
     })
   })
 
@@ -170,7 +173,8 @@ describe('EventService', () => {
               SizeBytes: 100,
               StreamViewType: 'NEW_AND_OLD_IMAGES',
             },
-            eventSourceARN: 'arn:aws:dynamodb:us-east-1:123456789012:table/test-table/stream/test-stream',
+            eventSourceARN:
+              'arn:aws:dynamodb:us-east-1:123456789012:table/test-table/stream/test-stream',
           },
         ],
       }
@@ -182,7 +186,9 @@ describe('EventService', () => {
 
       const result = await service.handleDynamoDBEvent(mockDynamoDBEvent)
 
-      expect(mockEventFactory.transformDynamodbStream).toHaveBeenCalledWith(mockDynamoDBEvent)
+      expect(mockEventFactory.transformDynamodbStream).toHaveBeenCalledWith(
+        mockDynamoDBEvent,
+      )
       expect(eventBus.execute).toHaveBeenCalledWith({ source: 'dynamodb' })
       expect(result).toEqual([['result']])
     })
@@ -211,7 +217,9 @@ describe('EventService', () => {
 
       const result = await service.handleEventBridgeEvent(mockEventBridgeEvent)
 
-      expect(mockEventFactory.transformEventBridge).toHaveBeenCalledWith(mockEventBridgeEvent)
+      expect(mockEventFactory.transformEventBridge).toHaveBeenCalledWith(
+        mockEventBridgeEvent,
+      )
       expect(eventBus.execute).toHaveBeenCalledWith({ source: 'eventbridge' })
       expect(result).toEqual([['result']])
     })
@@ -248,9 +256,13 @@ describe('EventService', () => {
       mockEventFactory.transformStepFunction.mockResolvedValue(mockEvents)
       eventBus.execute.mockResolvedValue(['result'])
 
-      const result = await service.handleStepFunctionsEvent(mockStepFunctionsEvent)
+      const result = await service.handleStepFunctionsEvent(
+        mockStepFunctionsEvent,
+      )
 
-      expect(mockEventFactory.transformStepFunction).toHaveBeenCalledWith(mockStepFunctionsEvent)
+      expect(mockEventFactory.transformStepFunction).toHaveBeenCalledWith(
+        mockStepFunctionsEvent,
+      )
       expect(eventBus.execute).toHaveBeenCalledWith({ source: 'stepfunctions' })
       expect(result).toEqual([['result']])
     })
@@ -338,7 +350,9 @@ describe('EventService', () => {
 
       eventBus.execute.mockRejectedValue(error)
 
-      await expect(service['execute'](mockEvents)).rejects.toThrow('Execution failed')
+      await expect(service['execute'](mockEvents)).rejects.toThrow(
+        'Execution failed',
+      )
     })
 
     it('should handle empty events array', async () => {
@@ -353,7 +367,9 @@ describe('EventService', () => {
 
   describe('logger integration', () => {
     it('should log debug messages for each event handler', async () => {
-      const loggerSpy = jest.spyOn(Logger.prototype, 'debug').mockImplementation()
+      const loggerSpy = jest
+        .spyOn(Logger.prototype, 'debug')
+        .mockImplementation()
 
       const mockSnsEvent: SNSEvent = { Records: [] }
       service.eventFactory = mockEventFactory

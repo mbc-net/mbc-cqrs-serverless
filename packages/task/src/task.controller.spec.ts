@@ -71,7 +71,10 @@ describe('TaskController', () => {
 
       jest.spyOn(service, 'createTask').mockResolvedValue(expectedResult as any)
 
-      const result = await controller.createTask(mockInvokeContext, createTaskDto)
+      const result = await controller.createTask(
+        mockInvokeContext,
+        createTaskDto,
+      )
 
       expect(service.createTask).toHaveBeenCalledWith(createTaskDto, {
         invokeContext: mockInvokeContext,

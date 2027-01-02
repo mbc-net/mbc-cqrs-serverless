@@ -84,8 +84,7 @@ describe('Sequence Rotation Behavior', () => {
 
         case RotateByEnum.FISCAL_YEARLY:
           // Fiscal year: if current month < start month, use previous year
-          const fiscalYear =
-            month < fiscalYearStartMonth ? year - 1 : year
+          const fiscalYear = month < fiscalYearStartMonth ? year - 1 : year
           return `FY${fiscalYear}`
 
         case RotateByEnum.NONE:

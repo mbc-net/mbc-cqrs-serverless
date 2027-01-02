@@ -52,7 +52,10 @@ describe('class-validator Advanced Integration', () => {
      */
     @ValidatorConstraint({ name: 'isUniqueEmail', async: true })
     class IsUniqueEmailConstraint implements ValidatorConstraintInterface {
-      private existingEmails = new Set(['taken@example.com', 'admin@example.com'])
+      private existingEmails = new Set([
+        'taken@example.com',
+        'admin@example.com',
+      ])
 
       async validate(email: string): Promise<boolean> {
         // Simulate async operation
@@ -481,7 +484,9 @@ describe('class-validator Advanced Integration', () => {
     class IsGreaterThanConstraint implements ValidatorConstraintInterface {
       validate(value: number, args: ValidationArguments): boolean {
         const [relatedPropertyName] = args.constraints as [string]
-        const relatedValue = (args.object as Record<string, number>)[relatedPropertyName]
+        const relatedValue = (args.object as Record<string, number>)[
+          relatedPropertyName
+        ]
         return value > relatedValue
       }
 
@@ -659,7 +664,9 @@ describe('class-validator Advanced Integration', () => {
 
       const errors = await validate(dto)
       const tagsError = errors.find((e) => e.property === 'tags')
-      expect(tagsError?.constraints?.arrayMaxSize).toBe('Maximum 5 tags allowed')
+      expect(tagsError?.constraints?.arrayMaxSize).toBe(
+        'Maximum 5 tags allowed',
+      )
     })
 
     it('should validate each item in array', async () => {

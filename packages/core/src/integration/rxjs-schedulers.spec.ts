@@ -137,7 +137,11 @@ describe('RxJS Schedulers Integration', () => {
         }
       }
 
-      asyncScheduler.schedule(countdown as (this: unknown, state?: number) => void, 0, 3)
+      asyncScheduler.schedule(
+        countdown as (this: unknown, state?: number) => void,
+        0,
+        3,
+      )
     })
   })
 
@@ -366,9 +370,7 @@ describe('RxJS Schedulers Integration', () => {
 
     it('should test delays with virtual time', () => {
       testScheduler.run(({ cold, expectObservable }) => {
-        const source$ = cold('a-b-c|').pipe(
-          map((x) => x.toUpperCase()),
-        )
+        const source$ = cold('a-b-c|').pipe(map((x) => x.toUpperCase()))
         const expected = 'A-B-C|'
 
         expectObservable(source$).toBe(expected)
@@ -389,7 +391,11 @@ describe('RxJS Schedulers Integration', () => {
         const source$ = cold('a-b-#', undefined, new Error('test error'))
         const expected = 'a-b-#'
 
-        expectObservable(source$).toBe(expected, undefined, new Error('test error'))
+        expectObservable(source$).toBe(
+          expected,
+          undefined,
+          new Error('test error'),
+        )
       })
     })
 

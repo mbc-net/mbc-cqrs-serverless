@@ -19,12 +19,12 @@ describe('MCP Resources', () => {
 
       // Check project resources
       const projectEntities = resources.find(
-        (r) => r.uri === 'mbc://project/entities'
+        (r) => r.uri === 'mbc://project/entities',
       )
       expect(projectEntities).toBeDefined()
 
       const projectModules = resources.find(
-        (r) => r.uri === 'mbc://project/modules'
+        (r) => r.uri === 'mbc://project/modules',
       )
       expect(projectModules).toBeDefined()
     })
@@ -45,10 +45,7 @@ describe('MCP Resources', () => {
     const projectPath = process.cwd()
 
     it('should read documentation resource', async () => {
-      const result = await handleResourceRead(
-        'mbc://docs/errors',
-        projectPath
-      )
+      const result = await handleResourceRead('mbc://docs/errors', projectPath)
 
       expect(result).toHaveProperty('contents')
       expect(Array.isArray(result.contents)).toBe(true)
@@ -60,7 +57,7 @@ describe('MCP Resources', () => {
     it('should read project entities resource', async () => {
       const result = await handleResourceRead(
         'mbc://project/entities',
-        projectPath
+        projectPath,
       )
 
       expect(result).toHaveProperty('contents')
@@ -74,7 +71,7 @@ describe('MCP Resources', () => {
     it('should read project modules resource', async () => {
       const result = await handleResourceRead(
         'mbc://project/modules',
-        projectPath
+        projectPath,
       )
 
       expect(result).toHaveProperty('contents')
@@ -88,7 +85,7 @@ describe('MCP Resources', () => {
     it('should read project structure resource', async () => {
       const result = await handleResourceRead(
         'mbc://project/structure',
-        projectPath
+        projectPath,
       )
 
       expect(result).toHaveProperty('contents')
@@ -98,7 +95,7 @@ describe('MCP Resources', () => {
 
     it('should throw error for unknown resource', async () => {
       await expect(
-        handleResourceRead('mbc://unknown/resource', projectPath)
+        handleResourceRead('mbc://unknown/resource', projectPath),
       ).rejects.toThrow()
     })
   })

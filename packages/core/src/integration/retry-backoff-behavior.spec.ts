@@ -77,7 +77,10 @@ describe('Retry and Backoff Behavioral Tests', () => {
       baseDelayMs: number,
       maxDelayMs: number,
     ): number => {
-      const exponentialDelay = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, attempt))
+      const exponentialDelay = Math.min(
+        maxDelayMs,
+        baseDelayMs * Math.pow(2, attempt),
+      )
       return Math.floor(Math.random() * exponentialDelay)
     }
 
@@ -129,7 +132,10 @@ describe('Retry and Backoff Behavioral Tests', () => {
 
           // Don't wait after last attempt
           if (attempt < maxRetries) {
-            const delay = Math.min(maxDelayMs, baseDelayMs * Math.pow(2, attempt))
+            const delay = Math.min(
+              maxDelayMs,
+              baseDelayMs * Math.pow(2, attempt),
+            )
             await sleep(delay)
           }
         }

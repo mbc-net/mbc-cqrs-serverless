@@ -41,7 +41,11 @@ describe('tenant constants', () => {
 
       jest.isolateModules(() => {
         const { DEFAULT_COMMON_TENANT_CODES } = require('./tenant')
-        expect(DEFAULT_COMMON_TENANT_CODES).toEqual(['common', 'shared', 'public'])
+        expect(DEFAULT_COMMON_TENANT_CODES).toEqual([
+          'common',
+          'shared',
+          'public',
+        ])
       })
     })
 
@@ -50,7 +54,11 @@ describe('tenant constants', () => {
 
       jest.isolateModules(() => {
         const { DEFAULT_COMMON_TENANT_CODES } = require('./tenant')
-        expect(DEFAULT_COMMON_TENANT_CODES).toEqual(['common', 'shared', 'public'])
+        expect(DEFAULT_COMMON_TENANT_CODES).toEqual([
+          'common',
+          'shared',
+          'public',
+        ])
       })
     })
 
@@ -94,7 +102,8 @@ describe('tenant constants', () => {
     })
 
     it('should parse multiple comma-separated values from CROSS_TENANT_ROLES', () => {
-      process.env.CROSS_TENANT_ROLES = 'system_admin,general_manager,super_admin'
+      process.env.CROSS_TENANT_ROLES =
+        'system_admin,general_manager,super_admin'
 
       jest.isolateModules(() => {
         const { DEFAULT_CROSS_TENANT_ROLES } = require('./tenant')
@@ -111,7 +120,10 @@ describe('tenant constants', () => {
 
       jest.isolateModules(() => {
         const { DEFAULT_CROSS_TENANT_ROLES } = require('./tenant')
-        expect(DEFAULT_CROSS_TENANT_ROLES).toEqual(['system_admin', 'general_manager'])
+        expect(DEFAULT_CROSS_TENANT_ROLES).toEqual([
+          'system_admin',
+          'general_manager',
+        ])
       })
     })
 
@@ -120,7 +132,10 @@ describe('tenant constants', () => {
 
       jest.isolateModules(() => {
         const { DEFAULT_CROSS_TENANT_ROLES } = require('./tenant')
-        expect(DEFAULT_CROSS_TENANT_ROLES).toEqual(['system_admin', 'general_manager'])
+        expect(DEFAULT_CROSS_TENANT_ROLES).toEqual([
+          'system_admin',
+          'general_manager',
+        ])
       })
     })
 

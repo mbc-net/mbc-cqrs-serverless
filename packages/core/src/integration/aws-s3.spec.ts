@@ -122,7 +122,8 @@ describe('AWS S3 Client Commands', () => {
           Key: 'encrypted-object.dat',
           Body: 'Sensitive data',
           ServerSideEncryption: 'aws:kms' as const,
-          SSEKMSKeyId: 'arn:aws:kms:ap-northeast-1:123456789012:key/12345678-1234-1234-1234-123456789012',
+          SSEKMSKeyId:
+            'arn:aws:kms:ap-northeast-1:123456789012:key/12345678-1234-1234-1234-123456789012',
         }
 
         // Act
@@ -308,7 +309,9 @@ describe('AWS S3 Client Commands', () => {
 
       it('should throw EntityTooLarge for oversized objects', async () => {
         // Arrange
-        const error = new Error('Your proposed upload exceeds the maximum allowed object size')
+        const error = new Error(
+          'Your proposed upload exceeds the maximum allowed object size',
+        )
         error.name = 'EntityTooLarge'
         s3Mock.on(PutObjectCommand).rejects(error)
 
@@ -321,7 +324,9 @@ describe('AWS S3 Client Commands', () => {
               Body: Buffer.alloc(1),
             }),
           ),
-        ).rejects.toThrow('Your proposed upload exceeds the maximum allowed object size')
+        ).rejects.toThrow(
+          'Your proposed upload exceeds the maximum allowed object size',
+        )
       })
     })
   })
@@ -614,7 +619,9 @@ describe('AWS S3 Client Commands', () => {
 
       it('should throw InvalidObjectState for archived objects', async () => {
         // Arrange
-        const error = new Error('The operation is not valid for the object storage class')
+        const error = new Error(
+          'The operation is not valid for the object storage class',
+        )
         error.name = 'InvalidObjectState'
         s3Mock.on(GetObjectCommand).rejects(error)
 
@@ -626,7 +633,9 @@ describe('AWS S3 Client Commands', () => {
               Key: 'archived-object.txt',
             }),
           ),
-        ).rejects.toThrow('The operation is not valid for the object storage class')
+        ).rejects.toThrow(
+          'The operation is not valid for the object storage class',
+        )
       })
     })
   })
@@ -955,7 +964,9 @@ describe('AWS S3 Client Commands', () => {
 
         // Assert
         expect(result.ContentEncoding).toBe('gzip')
-        expect(result.ContentDisposition).toBe('attachment; filename="document.pdf"')
+        expect(result.ContentDisposition).toBe(
+          'attachment; filename="document.pdf"',
+        )
       })
     })
 
@@ -1368,7 +1379,8 @@ describe('AWS S3 Client Commands', () => {
 
     it('should handle large list pagination', async () => {
       // Chain resolvesOnce calls for sequential responses
-      s3Mock.on(ListObjectsV2Command)
+      s3Mock
+        .on(ListObjectsV2Command)
         // First page
         .resolvesOnce({
           Contents: Array.from({ length: 1000 }, (_, i) => ({

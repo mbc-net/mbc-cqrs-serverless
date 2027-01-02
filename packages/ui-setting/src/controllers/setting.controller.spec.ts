@@ -91,7 +91,9 @@ describe('SettingController', () => {
 
       jest.spyOn(service, 'list').mockRejectedValue(error)
 
-      await expect(controller.listData(mockInvokeContext)).rejects.toThrow('List failed')
+      await expect(controller.listData(mockInvokeContext)).rejects.toThrow(
+        'List failed',
+      )
     })
   })
 
@@ -130,9 +132,9 @@ describe('SettingController', () => {
     it('should handle invalid tenant code', async () => {
       const dto: DetailDto = { pk: 'SETTING#other-tenant', sk: 'TEST_SETTING' }
 
-      await expect(controller.getDetail(mockInvokeContext, dto)).rejects.toThrow(
-        BadRequestException,
-      )
+      await expect(
+        controller.getDetail(mockInvokeContext, dto),
+      ).rejects.toThrow(BadRequestException)
     })
 
     it('should handle service errors', async () => {
@@ -141,9 +143,9 @@ describe('SettingController', () => {
 
       jest.spyOn(service, 'get').mockRejectedValue(error)
 
-      await expect(controller.getDetail(mockInvokeContext, dto)).rejects.toThrow(
-        'Setting not found',
-      )
+      await expect(
+        controller.getDetail(mockInvokeContext, dto),
+      ).rejects.toThrow('Setting not found')
     })
   })
 
@@ -189,7 +191,10 @@ describe('SettingController', () => {
 
       jest.spyOn(service, 'create').mockResolvedValue(expectedResult as any)
 
-      const result = await controller.createSetting(mockInvokeContext, createDto)
+      const result = await controller.createSetting(
+        mockInvokeContext,
+        createDto,
+      )
 
       expect(service.create).toHaveBeenCalledWith('test-tenant', createDto, {
         invokeContext: mockInvokeContext,
@@ -252,7 +257,11 @@ describe('SettingController', () => {
 
       jest.spyOn(service, 'update').mockResolvedValue(expectedResult as any)
 
-      const result = await controller.updateSetting(mockInvokeContext, key, updateDto)
+      const result = await controller.updateSetting(
+        mockInvokeContext,
+        key,
+        updateDto,
+      )
 
       expect(service.update).toHaveBeenCalledWith(key, updateDto, {
         invokeContext: mockInvokeContext,
@@ -305,9 +314,9 @@ describe('SettingController', () => {
     it('should handle invalid tenant code', async () => {
       const key: DetailDto = { pk: 'SETTING#other-tenant', sk: 'TEST_SETTING' }
 
-      await expect(controller.deleteSetting(mockInvokeContext, key)).rejects.toThrow(
-        BadRequestException,
-      )
+      await expect(
+        controller.deleteSetting(mockInvokeContext, key),
+      ).rejects.toThrow(BadRequestException)
     })
 
     it('should handle deletion errors', async () => {
@@ -316,9 +325,9 @@ describe('SettingController', () => {
 
       jest.spyOn(service, 'delete').mockRejectedValue(error)
 
-      await expect(controller.deleteSetting(mockInvokeContext, key)).rejects.toThrow(
-        'Deletion failed',
-      )
+      await expect(
+        controller.deleteSetting(mockInvokeContext, key),
+      ).rejects.toThrow('Deletion failed')
     })
   })
 
@@ -327,11 +336,16 @@ describe('SettingController', () => {
       const code = 'TEST_SETTING'
       const expectedResult = { exists: true }
 
-      jest.spyOn(service, 'checkExistSettingCode').mockResolvedValue(expectedResult as any)
+      jest
+        .spyOn(service, 'checkExistSettingCode')
+        .mockResolvedValue(expectedResult as any)
 
       const result = await controller.checkExistCode(mockInvokeContext, code)
 
-      expect(service.checkExistSettingCode).toHaveBeenCalledWith('test-tenant', code)
+      expect(service.checkExistSettingCode).toHaveBeenCalledWith(
+        'test-tenant',
+        code,
+      )
       expect(result).toEqual(expectedResult)
     })
 
@@ -341,9 +355,9 @@ describe('SettingController', () => {
 
       jest.spyOn(service, 'checkExistSettingCode').mockRejectedValue(error)
 
-      await expect(controller.checkExistCode(mockInvokeContext, code)).rejects.toThrow(
-        'Check failed',
-      )
+      await expect(
+        controller.checkExistCode(mockInvokeContext, code),
+      ).rejects.toThrow('Check failed')
     })
   })
 })

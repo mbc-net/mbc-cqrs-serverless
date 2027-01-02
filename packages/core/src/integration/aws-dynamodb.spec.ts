@@ -42,7 +42,11 @@ describe('AWS DynamoDB Client Commands', () => {
 
         const params = {
           TableName: 'test-table',
-          Item: marshall({ pk: 'partition-key', sk: 'sort-key', data: 'value' }),
+          Item: marshall({
+            pk: 'partition-key',
+            sk: 'sort-key',
+            data: 'value',
+          }),
         }
 
         // Act
@@ -390,7 +394,8 @@ describe('AWS DynamoDB Client Commands', () => {
 
         const params = {
           TableName: 'test-table',
-          KeyConditionExpression: 'pk = :pkValue AND begins_with(sk, :skPrefix)',
+          KeyConditionExpression:
+            'pk = :pkValue AND begins_with(sk, :skPrefix)',
           ExpressionAttributeValues: marshall({
             ':pkValue': 'partition-key',
             ':skPrefix': 'prefix',
@@ -402,7 +407,8 @@ describe('AWS DynamoDB Client Commands', () => {
 
         // Assert
         expect(dynamoDBMock).toHaveReceivedCommandWith(QueryCommand, {
-          KeyConditionExpression: 'pk = :pkValue AND begins_with(sk, :skPrefix)',
+          KeyConditionExpression:
+            'pk = :pkValue AND begins_with(sk, :skPrefix)',
         })
       })
 
@@ -843,7 +849,10 @@ describe('AWS DynamoDB Client Commands', () => {
             TableName: 'test-table',
             Key: marshall({ pk: 'pk', sk: 'sk' }),
             UpdateExpression: 'SET #name = :name, #version = :version',
-            ExpressionAttributeNames: { '#name': 'name', '#version': 'version' },
+            ExpressionAttributeNames: {
+              '#name': 'name',
+              '#version': 'version',
+            },
             ExpressionAttributeValues: marshall({
               ':name': 'new-name',
               ':version': 2,
@@ -1174,7 +1183,11 @@ describe('AWS DynamoDB Client Commands', () => {
         const params = {
           RequestItems: {
             'test-table': [
-              { PutRequest: { Item: marshall({ pk: 'pk1', sk: 'sk1', data: 'new' }) } },
+              {
+                PutRequest: {
+                  Item: marshall({ pk: 'pk1', sk: 'sk1', data: 'new' }),
+                },
+              },
               { DeleteRequest: { Key: marshall({ pk: 'pk2', sk: 'sk2' }) } },
             ],
           },
@@ -1193,8 +1206,12 @@ describe('AWS DynamoDB Client Commands', () => {
 
         const params = {
           RequestItems: {
-            'table-1': [{ PutRequest: { Item: marshall({ pk: 'pk1', sk: 'sk1' }) } }],
-            'table-2': [{ PutRequest: { Item: marshall({ pk: 'pk2', sk: 'sk2' }) } }],
+            'table-1': [
+              { PutRequest: { Item: marshall({ pk: 'pk1', sk: 'sk1' }) } },
+            ],
+            'table-2': [
+              { PutRequest: { Item: marshall({ pk: 'pk2', sk: 'sk2' }) } },
+            ],
           },
         }
 
@@ -1273,7 +1290,9 @@ describe('AWS DynamoDB Client Commands', () => {
             new BatchWriteItemCommand({
               RequestItems: {
                 'test-table': Array.from({ length: 26 }, (_, i) => ({
-                  PutRequest: { Item: marshall({ pk: `pk${i}`, sk: `sk${i}` }) },
+                  PutRequest: {
+                    Item: marshall({ pk: `pk${i}`, sk: `sk${i}` }),
+                  },
                 })),
               },
             }),
@@ -1313,15 +1332,18 @@ describe('AWS DynamoDB Client Commands', () => {
         await client.send(new TransactWriteItemsCommand(params))
 
         // Assert
-        expect(dynamoDBMock).toHaveReceivedCommandWith(TransactWriteItemsCommand, {
-          TransactItems: expect.arrayContaining([
-            expect.objectContaining({
-              Put: expect.objectContaining({
-                TableName: 'test-table',
+        expect(dynamoDBMock).toHaveReceivedCommandWith(
+          TransactWriteItemsCommand,
+          {
+            TransactItems: expect.arrayContaining([
+              expect.objectContaining({
+                Put: expect.objectContaining({
+                  TableName: 'test-table',
+                }),
               }),
-            }),
-          ]),
-        })
+            ]),
+          },
+        )
       })
 
       it('should send TransactWriteItemsCommand with Update items', async () => {
@@ -1346,15 +1368,18 @@ describe('AWS DynamoDB Client Commands', () => {
         await client.send(new TransactWriteItemsCommand(params))
 
         // Assert
-        expect(dynamoDBMock).toHaveReceivedCommandWith(TransactWriteItemsCommand, {
-          TransactItems: expect.arrayContaining([
-            expect.objectContaining({
-              Update: expect.objectContaining({
-                UpdateExpression: 'SET #count = #count + :increment',
+        expect(dynamoDBMock).toHaveReceivedCommandWith(
+          TransactWriteItemsCommand,
+          {
+            TransactItems: expect.arrayContaining([
+              expect.objectContaining({
+                Update: expect.objectContaining({
+                  UpdateExpression: 'SET #count = #count + :increment',
+                }),
               }),
-            }),
-          ]),
-        })
+            ]),
+          },
+        )
       })
 
       it('should send TransactWriteItemsCommand with Delete items', async () => {
@@ -1376,15 +1401,18 @@ describe('AWS DynamoDB Client Commands', () => {
         await client.send(new TransactWriteItemsCommand(params))
 
         // Assert
-        expect(dynamoDBMock).toHaveReceivedCommandWith(TransactWriteItemsCommand, {
-          TransactItems: expect.arrayContaining([
-            expect.objectContaining({
-              Delete: expect.objectContaining({
-                TableName: 'test-table',
+        expect(dynamoDBMock).toHaveReceivedCommandWith(
+          TransactWriteItemsCommand,
+          {
+            TransactItems: expect.arrayContaining([
+              expect.objectContaining({
+                Delete: expect.objectContaining({
+                  TableName: 'test-table',
+                }),
               }),
-            }),
-          ]),
-        })
+            ]),
+          },
+        )
       })
 
       it('should send TransactWriteItemsCommand with ConditionCheck', async () => {
@@ -1413,15 +1441,18 @@ describe('AWS DynamoDB Client Commands', () => {
         await client.send(new TransactWriteItemsCommand(params))
 
         // Assert
-        expect(dynamoDBMock).toHaveReceivedCommandWith(TransactWriteItemsCommand, {
-          TransactItems: expect.arrayContaining([
-            expect.objectContaining({
-              ConditionCheck: expect.objectContaining({
-                ConditionExpression: 'attribute_exists(pk)',
+        expect(dynamoDBMock).toHaveReceivedCommandWith(
+          TransactWriteItemsCommand,
+          {
+            TransactItems: expect.arrayContaining([
+              expect.objectContaining({
+                ConditionCheck: expect.objectContaining({
+                  ConditionExpression: 'attribute_exists(pk)',
+                }),
               }),
-            }),
-          ]),
-        })
+            ]),
+          },
+        )
       })
 
       it('should send TransactWriteItemsCommand with ClientRequestToken', async () => {
@@ -1444,9 +1475,12 @@ describe('AWS DynamoDB Client Commands', () => {
         await client.send(new TransactWriteItemsCommand(params))
 
         // Assert
-        expect(dynamoDBMock).toHaveReceivedCommandWith(TransactWriteItemsCommand, {
-          ClientRequestToken: 'idempotency-token-123',
-        })
+        expect(dynamoDBMock).toHaveReceivedCommandWith(
+          TransactWriteItemsCommand,
+          {
+            ClientRequestToken: 'idempotency-token-123',
+          },
+        )
       })
     })
 

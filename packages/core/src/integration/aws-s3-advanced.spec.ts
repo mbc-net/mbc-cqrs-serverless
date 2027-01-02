@@ -148,7 +148,12 @@ describe('AWS S3 Advanced Features', () => {
           },
         })
 
-        let lastProgress: { loaded?: number; total?: number; part?: number; Key?: string } = {}
+        let lastProgress: {
+          loaded?: number
+          total?: number
+          part?: number
+          Key?: string
+        } = {}
 
         upload.on('httpUploadProgress', (progress) => {
           lastProgress = progress
@@ -442,7 +447,9 @@ describe('AWS S3 Advanced Features', () => {
           ResponseContentType: 'application/octet-stream',
         })
 
-        expect(command.input.ResponseContentType).toBe('application/octet-stream')
+        expect(command.input.ResponseContentType).toBe(
+          'application/octet-stream',
+        )
       })
     })
 
@@ -522,7 +529,9 @@ describe('AWS S3 Advanced Features', () => {
       })
 
       it('should support workflow: upload JSON data', async () => {
-        s3Mock.on(PutObjectCommand).resolves({ ETag: '"download-workflow-etag"' })
+        s3Mock
+          .on(PutObjectCommand)
+          .resolves({ ETag: '"download-workflow-etag"' })
 
         const jsonData = { key: 'value', nested: { data: 123 } }
         const upload = new Upload({
@@ -556,7 +565,8 @@ describe('AWS S3 Advanced Features', () => {
         })
 
         s3Mock.on(CompleteMultipartUploadCommand).resolves({
-          Location: 'https://test-bucket.s3.ap-northeast-1.amazonaws.com/large-file.bin',
+          Location:
+            'https://test-bucket.s3.ap-northeast-1.amazonaws.com/large-file.bin',
           Bucket: 'test-bucket',
           Key: 'large-file.bin',
           ETag: '"complete-etag"',
