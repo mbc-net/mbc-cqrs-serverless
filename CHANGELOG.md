@@ -21,6 +21,11 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Bug Fixes
 
+- **cli:** the infra template that `mbc new` scaffolds now pins `aws-cdk-lib` to `2.280.1` instead of
+  `^2.147.0`. A new `aws-cdk-lib` release can change the synthesized template, for example the
+  Node.js runtime of the Lambda function behind `AwsCustomResource`, and that broke the template's
+  snapshot test without any change in this repository. Existing projects are not affected. When you
+  upgrade `aws-cdk-lib`, update the snapshot in the same change.
 - **mcp:** tool schemas no longer accept the format comparison keywords of `ajv-formats`
   (`formatMinimum`, `formatMaximum`, `formatExclusiveMinimum`, `formatExclusiveMaximum`). When an
   application installed an older ajv at the top of `node_modules`, a schema with one of them
