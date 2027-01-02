@@ -26,6 +26,11 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
   Node.js runtime of the Lambda function behind `AwsCustomResource`, and that broke the template's
   snapshot test without any change in this repository. Existing projects are not affected. When you
   upgrade `aws-cdk-lib`, update the snapshot in the same change.
+- **mcp:** tool schemas no longer accept the format comparison keywords of `ajv-formats`
+  (`formatMinimum`, `formatMaximum`, `formatExclusiveMinimum`, `formatExclusiveMaximum`). When an
+  application installed an older ajv at the top of `node_modules`, a schema with one of them
+  passed the startup check and then failed on every `tools/call`. Such a schema now makes the
+  endpoint unavailable at startup (`tool-schema-invalid`), like any unknown keyword.
 
 ## [1.9.0](https://github.com/mbc-net/mbc-cqrs-serverless/releases/tag/v1.9.0) (2026-12-23)
 
