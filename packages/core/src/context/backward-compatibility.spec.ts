@@ -230,7 +230,10 @@ describe('getUserContext - Backward Compatibility and Migration', () => {
     it('should handle special characters in tenant codes consistently', () => {
       const specialCases = [
         { input: 'tenant-with-dashes', expected: 'tenant-with-dashes' },
-        { input: 'tenant_with_underscores', expected: 'tenant_with_underscores' },
+        {
+          input: 'tenant_with_underscores',
+          expected: 'tenant_with_underscores',
+        },
         { input: 'tenant.with.dots', expected: 'tenant.with.dots' },
         { input: 'tenant123', expected: 'tenant123' },
         { input: '123tenant', expected: '123tenant' },
@@ -268,7 +271,9 @@ describe('getUserContext - Backward Compatibility and Migration', () => {
       const ctx2 = createMockContext({
         sub: 'user-123',
         'custom:tenant': '  SPACES  ',
-        'custom:roles': JSON.stringify([{ tenant: '  spaces  ', role: 'user' }]),
+        'custom:roles': JSON.stringify([
+          { tenant: '  spaces  ', role: 'user' },
+        ]),
       })
 
       const result2 = getUserContext(ctx2)
@@ -425,12 +430,12 @@ describe('getUserContext - Backward Compatibility and Migration', () => {
 
       // All results should be identical
       const firstResult = results[0]
-      expect(results.every((r) => r.tenantCode === firstResult.tenantCode)).toBe(
-        true,
-      )
-      expect(results.every((r) => r.tenantRole === firstResult.tenantRole)).toBe(
-        true,
-      )
+      expect(
+        results.every((r) => r.tenantCode === firstResult.tenantCode),
+      ).toBe(true)
+      expect(
+        results.every((r) => r.tenantRole === firstResult.tenantRole),
+      ).toBe(true)
       expect(results.every((r) => r.userId === firstResult.userId)).toBe(true)
     })
 

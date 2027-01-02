@@ -67,7 +67,9 @@ describe('EventController', () => {
       }
       const expectedResult = [{ success: true }, { processed: 1 }]
 
-      jest.spyOn(service, 'handleS3Event').mockResolvedValue(expectedResult as any)
+      jest
+        .spyOn(service, 'handleS3Event')
+        .mockResolvedValue(expectedResult as any)
 
       const result = await controller.handleS3Event(eventData)
 

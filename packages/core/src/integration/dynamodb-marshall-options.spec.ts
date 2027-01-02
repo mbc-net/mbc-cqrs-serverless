@@ -15,9 +15,7 @@ describe('DynamoDB marshall/unmarshall Options Behavior', () => {
 
         // AWS SDK v3 throws error when undefined values are present
         // unless removeUndefinedValues option is set to true
-        expect(() => marshall(input)).toThrow(
-          /removeUndefinedValues=true/,
-        )
+        expect(() => marshall(input)).toThrow(/removeUndefinedValues=true/)
       })
 
       it('should remove undefined values when option is true', () => {
@@ -119,7 +117,9 @@ describe('DynamoDB marshall/unmarshall Options Behavior', () => {
         const input = { outer: new Outer(new CustomClass('nested', 100)) }
         const result = marshall(input, { convertClassInstanceToMap: true })
 
-        const outerMap = result.outer as { M: Record<string, { M: Record<string, unknown> }> }
+        const outerMap = result.outer as {
+          M: Record<string, { M: Record<string, unknown> }>
+        }
         expect(outerMap.M.inner.M.name).toEqual({ S: 'nested' })
       })
     })

@@ -60,25 +60,27 @@ export class CsvBatchProcessor {
         )
 
         if (compareResult.status === ComparisonStatus.NOT_EXIST) {
-          publishMode === ImportPublishMode.SYNC
-            ? await commandService.publishSync(
-                mappedData as CommandInputModel,
-                options,
-              )
-            : await commandService.publishAsync(
-                mappedData as CommandInputModel,
-                options,
-              )
+          if (publishMode === ImportPublishMode.SYNC) {
+            await commandService.publishSync(
+              mappedData as CommandInputModel,
+              options,
+            )
+          } else {
+            await commandService.publishAsync(
+              mappedData as CommandInputModel,
+              options,
+            )
+          }
+        } else if (publishMode === ImportPublishMode.SYNC) {
+          await commandService.publishPartialUpdateSync(
+            mappedData as CommandPartialInputModel,
+            options,
+          )
         } else {
-          publishMode === ImportPublishMode.SYNC
-            ? await commandService.publishPartialUpdateSync(
-                mappedData as CommandPartialInputModel,
-                options,
-              )
-            : await commandService.publishPartialUpdateAsync(
-                mappedData as CommandPartialInputModel,
-                options,
-              )
+          await commandService.publishPartialUpdateAsync(
+            mappedData as CommandPartialInputModel,
+            options,
+          )
         }
       } catch (error) {
         this.logger.error(`Row failed in batch for table ${tableName}`, {

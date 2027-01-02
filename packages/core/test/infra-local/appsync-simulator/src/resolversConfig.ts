@@ -2,7 +2,7 @@ import {
   AppSyncSimulatorPipelineResolverConfig,
   AppSyncSimulatorUnitResolverConfig,
   RESOLVER_KIND,
-} from '@aws-amplify/amplify-appsync-simulator';
+} from '@aws-amplify/amplify-appsync-simulator'
 
 export const resolversConfig: (
   | AppSyncSimulatorPipelineResolverConfig
@@ -16,4 +16,4 @@ export const resolversConfig: (
     requestMappingTemplateLocation: 'sendMessage.req.vtl',
     responseMappingTemplateLocation: 'sendMessage.res.vtl',
   },
-];
+]

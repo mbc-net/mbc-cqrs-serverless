@@ -156,9 +156,7 @@ describe('RxJS Advanced Operator Tests', () => {
         const result = await firstValueFrom(
           of('a', 'b', 'c').pipe(
             concatMap((letter) =>
-              of(1, 2).pipe(
-                map((num) => `${letter}${num}`),
-              ),
+              of(1, 2).pipe(map((num) => `${letter}${num}`)),
             ),
             toArray(),
           ),
@@ -287,7 +285,9 @@ describe('RxJS Advanced Operator Tests', () => {
           ),
         )
 
-        await expect(firstValueFrom(source)).rejects.toThrow('Wrapped: Original')
+        await expect(firstValueFrom(source)).rejects.toThrow(
+          'Wrapped: Original',
+        )
       })
 
       it('should retry and eventually succeed', async () => {
@@ -389,13 +389,7 @@ describe('RxJS Advanced Operator Tests', () => {
         )
 
         // bufferCount emits partial buffers at the end when source completes
-        expect(result).toEqual([
-          [1, 2, 3],
-          [2, 3, 4],
-          [3, 4, 5],
-          [4, 5],
-          [5],
-        ])
+        expect(result).toEqual([[1, 2, 3], [2, 3, 4], [3, 4, 5], [4, 5], [5]])
       })
 
       it('should buffer with notifier', async () => {

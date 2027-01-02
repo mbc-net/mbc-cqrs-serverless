@@ -26,7 +26,7 @@ describe('Local Binaries Utilities', () => {
 
         expect(result).toBe(true)
         expect(mockExistsSync).toHaveBeenCalledWith(
-          expect.stringContaining('node_modules/@mbc-cqrs-serverless/cli')
+          expect.stringContaining('node_modules/@mbc-cqrs-serverless/cli'),
         )
       })
 
@@ -37,7 +37,7 @@ describe('Local Binaries Utilities', () => {
 
         expect(result).toBe(false)
         expect(mockExistsSync).toHaveBeenCalledWith(
-          expect.stringContaining('node_modules/@mbc-cqrs-serverless/cli')
+          expect.stringContaining('node_modules/@mbc-cqrs-serverless/cli'),
         )
       })
 
@@ -54,10 +54,14 @@ describe('Local Binaries Utilities', () => {
       it('should successfully load command loader when binary exists', () => {
         const mockCommandLoader = {
           loadCommands: jest.fn(),
-          getCommand: jest.fn()
+          getCommand: jest.fn(),
         }
 
-        jest.doMock('node_modules/@mbc-cqrs-serverless/cli/dist/commands', () => mockCommandLoader, { virtual: true })
+        jest.doMock(
+          'node_modules/@mbc-cqrs-serverless/cli/dist/commands',
+          () => mockCommandLoader,
+          { virtual: true },
+        )
 
         const result = loadLocalBinCommandLoader()
 
@@ -68,20 +72,28 @@ describe('Local Binaries Utilities', () => {
           '@mbc-cqrs-serverless',
           'cli',
           'dist',
-          'commands'
+          'commands',
         )
       })
 
       it('should handle missing command loader module', () => {
-        jest.doMock('node_modules/@mbc-cqrs-serverless/cli/dist/commands', () => {
-          throw new Error('Module not found')
-        }, { virtual: true })
+        jest.doMock(
+          'node_modules/@mbc-cqrs-serverless/cli/dist/commands',
+          () => {
+            throw new Error('Module not found')
+          },
+          { virtual: true },
+        )
 
         expect(() => loadLocalBinCommandLoader()).not.toThrow()
       })
 
       it('should handle corrupted command loader module', () => {
-        jest.doMock('node_modules/@mbc-cqrs-serverless/cli/dist/commands', () => null, { virtual: true })
+        jest.doMock(
+          'node_modules/@mbc-cqrs-serverless/cli/dist/commands',
+          () => null,
+          { virtual: true },
+        )
 
         const result = loadLocalBinCommandLoader()
 
@@ -99,13 +111,17 @@ describe('Local Binaries Utilities', () => {
           process.cwd(),
           'node_modules',
           '@mbc-cqrs-serverless',
-          'cli'
+          'cli',
         )
       })
 
       it('should construct correct posix path for command loader', () => {
         const mockCommandLoader = {}
-        jest.doMock('node_modules/@mbc-cqrs-serverless/cli/dist/commands', () => mockCommandLoader, { virtual: true })
+        jest.doMock(
+          'node_modules/@mbc-cqrs-serverless/cli/dist/commands',
+          () => mockCommandLoader,
+          { virtual: true },
+        )
 
         loadLocalBinCommandLoader()
 
@@ -115,7 +131,7 @@ describe('Local Binaries Utilities', () => {
           '@mbc-cqrs-serverless',
           'cli',
           'dist',
-          'commands'
+          'commands',
         )
       })
 
@@ -131,7 +147,7 @@ describe('Local Binaries Utilities', () => {
           expect.any(String),
           'node_modules',
           '@mbc-cqrs-serverless',
-          'cli'
+          'cli',
         )
 
         process.cwd = originalCwd
@@ -157,7 +173,11 @@ describe('Local Binaries Utilities', () => {
 
       it('should handle require cache issues in command loader', () => {
         const mockCommandLoader = { cached: true }
-        jest.doMock('node_modules/@mbc-cqrs-serverless/cli/dist/commands', () => mockCommandLoader, { virtual: true })
+        jest.doMock(
+          'node_modules/@mbc-cqrs-serverless/cli/dist/commands',
+          () => mockCommandLoader,
+          { virtual: true },
+        )
 
         const result1 = loadLocalBinCommandLoader()
         const result2 = loadLocalBinCommandLoader()
@@ -171,9 +191,13 @@ describe('Local Binaries Utilities', () => {
         mockExistsSync.mockReturnValue(true)
         const mockCommandLoader = {
           loadCommands: jest.fn(),
-          getCommand: jest.fn()
+          getCommand: jest.fn(),
         }
-        jest.doMock('node_modules/@mbc-cqrs-serverless/cli/dist/commands', () => mockCommandLoader, { virtual: true })
+        jest.doMock(
+          'node_modules/@mbc-cqrs-serverless/cli/dist/commands',
+          () => mockCommandLoader,
+          { virtual: true },
+        )
 
         const binaryExists = localBinExists()
         const commandLoader = loadLocalBinCommandLoader()
@@ -185,12 +209,16 @@ describe('Local Binaries Utilities', () => {
 
       it('should handle scenario where binary exists but command loader fails', () => {
         mockExistsSync.mockReturnValue(true)
-        jest.doMock('node_modules/@mbc-cqrs-serverless/cli/dist/commands', () => {
-          throw new Error('Command loader initialization failed')
-        }, { virtual: true })
+        jest.doMock(
+          'node_modules/@mbc-cqrs-serverless/cli/dist/commands',
+          () => {
+            throw new Error('Command loader initialization failed')
+          },
+          { virtual: true },
+        )
 
         const binaryExists = localBinExists()
-        
+
         expect(binaryExists).toBe(true)
         expect(() => loadLocalBinCommandLoader()).not.toThrow()
       })

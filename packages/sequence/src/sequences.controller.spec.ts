@@ -123,7 +123,10 @@ describe('SequencesController', () => {
         .spyOn(service, 'generateSequenceItem')
         .mockResolvedValue(expectedResult as any)
 
-      const result = await controller.genSequence(mockInvokeContext, generateDto)
+      const result = await controller.genSequence(
+        mockInvokeContext,
+        generateDto,
+      )
 
       expect(service.generateSequenceItem).toHaveBeenCalledWith(generateDto, {
         invokeContext: mockInvokeContext,

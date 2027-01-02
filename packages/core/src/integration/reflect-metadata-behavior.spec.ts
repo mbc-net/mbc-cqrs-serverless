@@ -315,7 +315,12 @@ describe('reflect-metadata Behavioral Tests', () => {
           const existingParams: number[] =
             Reflect.getMetadata(PARAMS_KEY, target, propertyKey!) || []
           existingParams.push(parameterIndex)
-          Reflect.defineMetadata(PARAMS_KEY, existingParams, target, propertyKey!)
+          Reflect.defineMetadata(
+            PARAMS_KEY,
+            existingParams,
+            target,
+            propertyKey!,
+          )
         }
       }
 
@@ -440,7 +445,9 @@ describe('reflect-metadata Behavioral Tests', () => {
       )
 
       // They don't mix
-      expect(Reflect.getMetadata('class:key', TestClass.prototype)).toBeUndefined()
+      expect(
+        Reflect.getMetadata('class:key', TestClass.prototype),
+      ).toBeUndefined()
       expect(Reflect.getMetadata('proto:key', TestClass)).toBeUndefined()
     })
 

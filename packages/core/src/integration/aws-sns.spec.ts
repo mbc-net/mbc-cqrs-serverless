@@ -57,7 +57,8 @@ describe('AWS SNS Client Commands', () => {
         })
 
         const params = {
-          TargetArn: 'arn:aws:sns:ap-northeast-1:123456789012:endpoint/APNS/test-app/device-token',
+          TargetArn:
+            'arn:aws:sns:ap-northeast-1:123456789012:endpoint/APNS/test-app/device-token',
           Message: 'Direct push notification message',
         }
 
@@ -279,7 +280,8 @@ describe('AWS SNS Client Commands', () => {
         await expect(
           client.send(
             new PublishCommand({
-              TopicArn: 'arn:aws:sns:ap-northeast-1:123456789012:non-existent-topic',
+              TopicArn:
+                'arn:aws:sns:ap-northeast-1:123456789012:non-existent-topic',
               Message: 'Test message',
             }),
           ),
@@ -288,7 +290,9 @@ describe('AWS SNS Client Commands', () => {
 
       it('should throw AuthorizationErrorException when not authorized', async () => {
         // Arrange
-        const error = new Error('User is not authorized to perform: SNS:Publish')
+        const error = new Error(
+          'User is not authorized to perform: SNS:Publish',
+        )
         error.name = 'AuthorizationErrorException'
         snsMock.on(PublishCommand).rejects(error)
 
@@ -296,7 +300,8 @@ describe('AWS SNS Client Commands', () => {
         await expect(
           client.send(
             new PublishCommand({
-              TopicArn: 'arn:aws:sns:ap-northeast-1:123456789012:restricted-topic',
+              TopicArn:
+                'arn:aws:sns:ap-northeast-1:123456789012:restricted-topic',
               Message: 'Test message',
             }),
           ),
@@ -336,7 +341,8 @@ describe('AWS SNS Client Commands', () => {
         await expect(
           client.send(
             new PublishCommand({
-              TopicArn: 'arn:aws:sns:ap-northeast-1:123456789012:encrypted-topic',
+              TopicArn:
+                'arn:aws:sns:ap-northeast-1:123456789012:encrypted-topic',
               Message: 'Test message',
             }),
           ),
@@ -353,7 +359,8 @@ describe('AWS SNS Client Commands', () => {
         await expect(
           client.send(
             new PublishCommand({
-              TargetArn: 'arn:aws:sns:ap-northeast-1:123456789012:endpoint/disabled',
+              TargetArn:
+                'arn:aws:sns:ap-northeast-1:123456789012:endpoint/disabled',
               Message: 'Test message',
             }),
           ),
@@ -381,9 +388,18 @@ describe('AWS SNS Client Commands', () => {
         const params = {
           TopicArn: 'arn:aws:sns:ap-northeast-1:123456789012:test-topic',
           PublishBatchRequestEntries: [
-            { Id: 'msg-1', Message: JSON.stringify({ id: 1, action: 'create' }) },
-            { Id: 'msg-2', Message: JSON.stringify({ id: 2, action: 'update' }) },
-            { Id: 'msg-3', Message: JSON.stringify({ id: 3, action: 'delete' }) },
+            {
+              Id: 'msg-1',
+              Message: JSON.stringify({ id: 1, action: 'create' }),
+            },
+            {
+              Id: 'msg-2',
+              Message: JSON.stringify({ id: 2, action: 'update' }),
+            },
+            {
+              Id: 'msg-3',
+              Message: JSON.stringify({ id: 3, action: 'delete' }),
+            },
           ],
         }
 
@@ -488,8 +504,16 @@ describe('AWS SNS Client Commands', () => {
         // Arrange
         snsMock.on(PublishBatchCommand).resolves({
           Successful: [
-            { Id: 'fifo-1', MessageId: 'fifo-message-id-1', SequenceNumber: '1' },
-            { Id: 'fifo-2', MessageId: 'fifo-message-id-2', SequenceNumber: '2' },
+            {
+              Id: 'fifo-1',
+              MessageId: 'fifo-message-id-1',
+              SequenceNumber: '1',
+            },
+            {
+              Id: 'fifo-2',
+              MessageId: 'fifo-message-id-2',
+              SequenceNumber: '2',
+            },
           ],
           Failed: [],
         })
@@ -595,8 +619,16 @@ describe('AWS SNS Client Commands', () => {
         // Arrange
         snsMock.on(PublishBatchCommand).resolves({
           Successful: [
-            { Id: 'fifo-1', MessageId: 'fifo-id-1', SequenceNumber: '10000000000000000001' },
-            { Id: 'fifo-2', MessageId: 'fifo-id-2', SequenceNumber: '10000000000000000002' },
+            {
+              Id: 'fifo-1',
+              MessageId: 'fifo-id-1',
+              SequenceNumber: '10000000000000000001',
+            },
+            {
+              Id: 'fifo-2',
+              MessageId: 'fifo-id-2',
+              SequenceNumber: '10000000000000000002',
+            },
           ],
           Failed: [],
         })
@@ -613,8 +645,12 @@ describe('AWS SNS Client Commands', () => {
         )
 
         // Assert
-        expect(result.Successful![0].SequenceNumber).toBe('10000000000000000001')
-        expect(result.Successful![1].SequenceNumber).toBe('10000000000000000002')
+        expect(result.Successful![0].SequenceNumber).toBe(
+          '10000000000000000001',
+        )
+        expect(result.Successful![1].SequenceNumber).toBe(
+          '10000000000000000002',
+        )
       })
 
       it('should return partial success when some messages fail', async () => {
@@ -676,7 +712,9 @@ describe('AWS SNS Client Commands', () => {
 
       it('should throw TooManyEntriesInBatchRequestException for >10 messages', async () => {
         // Arrange
-        const error = new Error('The batch request contains more entries than permissible')
+        const error = new Error(
+          'The batch request contains more entries than permissible',
+        )
         error.name = 'TooManyEntriesInBatchRequestException'
         snsMock.on(PublishBatchCommand).rejects(error)
 
@@ -685,18 +723,25 @@ describe('AWS SNS Client Commands', () => {
           client.send(
             new PublishBatchCommand({
               TopicArn: 'arn:aws:sns:ap-northeast-1:123456789012:test-topic',
-              PublishBatchRequestEntries: Array.from({ length: 11 }, (_, i) => ({
-                Id: `msg-${i}`,
-                Message: `Message ${i}`,
-              })),
+              PublishBatchRequestEntries: Array.from(
+                { length: 11 },
+                (_, i) => ({
+                  Id: `msg-${i}`,
+                  Message: `Message ${i}`,
+                }),
+              ),
             }),
           ),
-        ).rejects.toThrow('The batch request contains more entries than permissible')
+        ).rejects.toThrow(
+          'The batch request contains more entries than permissible',
+        )
       })
 
       it('should throw EmptyBatchRequestException for empty entries', async () => {
         // Arrange
-        const error = new Error('The batch request does not contain any entries')
+        const error = new Error(
+          'The batch request does not contain any entries',
+        )
         error.name = 'EmptyBatchRequestException'
         snsMock.on(PublishBatchCommand).rejects(error)
 
@@ -732,7 +777,9 @@ describe('AWS SNS Client Commands', () => {
 
       it('should throw BatchRequestTooLongException when total size exceeds limit', async () => {
         // Arrange
-        const error = new Error('The length of all the batch messages put together is more than the limit')
+        const error = new Error(
+          'The length of all the batch messages put together is more than the limit',
+        )
         error.name = 'BatchRequestTooLongException'
         snsMock.on(PublishBatchCommand).rejects(error)
 
@@ -746,7 +793,9 @@ describe('AWS SNS Client Commands', () => {
               ],
             }),
           ),
-        ).rejects.toThrow('The length of all the batch messages put together is more than the limit')
+        ).rejects.toThrow(
+          'The length of all the batch messages put together is more than the limit',
+        )
       })
     })
   })

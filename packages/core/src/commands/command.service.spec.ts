@@ -209,9 +209,10 @@ describe('CommandService', () => {
         }
 
         if (typeof token === 'function') {
-          const mockMetadata = moduleMocker.getMetadata(
-            token,
-          ) as MockMetadata<any, any>
+          const mockMetadata = moduleMocker.getMetadata(token) as MockMetadata<
+            any,
+            any
+          >
           const Mock = moduleMocker.generateFromMetadata(mockMetadata)
           return new Mock()
         }
@@ -1141,9 +1142,11 @@ describe('CommandService', () => {
       const instanceB = new HandlerB()
 
       const moduleRef = {
-        get: jest.fn().mockImplementation((cls: any) =>
-          cls === HandlerA ? instanceA : instanceB,
-        ),
+        get: jest
+          .fn()
+          .mockImplementation((cls: any) =>
+            cls === HandlerA ? instanceA : instanceB,
+          ),
       }
       const explorerService = {
         exploreDataSyncHandlers: jest.fn().mockReturnValue({

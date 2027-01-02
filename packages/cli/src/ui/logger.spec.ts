@@ -24,7 +24,7 @@ describe('Logger Utilities', () => {
         logger.info('Test info message')
 
         expect(console.log).toHaveBeenCalledWith(
-          expect.stringContaining('Test info message')
+          expect.stringContaining('Test info message'),
         )
       })
 
@@ -33,8 +33,14 @@ describe('Logger Utilities', () => {
         logger.info('Second message')
 
         expect(console.log).toHaveBeenCalledTimes(2)
-        expect(console.log).toHaveBeenNthCalledWith(1, expect.stringContaining('First message'))
-        expect(console.log).toHaveBeenNthCalledWith(2, expect.stringContaining('Second message'))
+        expect(console.log).toHaveBeenNthCalledWith(
+          1,
+          expect.stringContaining('First message'),
+        )
+        expect(console.log).toHaveBeenNthCalledWith(
+          2,
+          expect.stringContaining('Second message'),
+        )
       })
 
       it('should handle empty info messages', () => {
@@ -49,7 +55,7 @@ describe('Logger Utilities', () => {
         logger.error('Test error message')
 
         expect(console.error).toHaveBeenCalledWith(
-          expect.stringContaining('Test error message')
+          expect.stringContaining('Test error message'),
         )
       })
 
@@ -58,7 +64,7 @@ describe('Logger Utilities', () => {
         logger.error(error.message)
 
         expect(console.error).toHaveBeenCalledWith(
-          expect.stringContaining('Test error')
+          expect.stringContaining('Test error'),
         )
       })
 
@@ -75,7 +81,7 @@ describe('Logger Utilities', () => {
         logger.warn('Test warning message')
 
         expect(console.warn).toHaveBeenCalledWith(
-          expect.stringContaining('Test warning message')
+          expect.stringContaining('Test warning message'),
         )
       })
 
@@ -92,7 +98,7 @@ describe('Logger Utilities', () => {
         logger.success('Operation completed successfully')
 
         expect(console.log).toHaveBeenCalledWith(
-          expect.stringContaining('Operation completed successfully')
+          expect.stringContaining('Operation completed successfully'),
         )
       })
 
@@ -100,7 +106,7 @@ describe('Logger Utilities', () => {
         logger.title('test', 'Processing...')
 
         expect(console.log).toHaveBeenCalledWith(
-          expect.stringContaining('Processing...')
+          expect.stringContaining('Processing...'),
         )
       })
     })
@@ -111,7 +117,7 @@ describe('Logger Utilities', () => {
         logger.info(specialMessage)
 
         expect(console.log).toHaveBeenCalledWith(
-          expect.stringContaining(specialMessage)
+          expect.stringContaining(specialMessage),
         )
       })
 
@@ -120,7 +126,7 @@ describe('Logger Utilities', () => {
         logger.info(multilineMessage)
 
         expect(console.log).toHaveBeenCalledWith(
-          expect.stringContaining(multilineMessage)
+          expect.stringContaining(multilineMessage),
         )
       })
 
@@ -129,7 +135,7 @@ describe('Logger Utilities', () => {
         logger.info(longMessage)
 
         expect(console.log).toHaveBeenCalledWith(
-          expect.stringContaining(longMessage)
+          expect.stringContaining(longMessage),
         )
       })
     })
@@ -139,7 +145,7 @@ describe('Logger Utilities', () => {
         logger.info(String(undefined))
 
         expect(console.log).toHaveBeenCalledWith(
-          expect.stringContaining('undefined')
+          expect.stringContaining('undefined'),
         )
       })
 
@@ -147,23 +153,21 @@ describe('Logger Utilities', () => {
         logger.info(String(null))
 
         expect(console.log).toHaveBeenCalledWith(
-          expect.stringContaining('null')
+          expect.stringContaining('null'),
         )
       })
 
       it('should handle string conversion of numeric messages', () => {
         logger.info(String(123))
 
-        expect(console.log).toHaveBeenCalledWith(
-          expect.stringContaining('123')
-        )
+        expect(console.log).toHaveBeenCalledWith(expect.stringContaining('123'))
       })
 
       it('should handle string conversion of boolean messages', () => {
         logger.info(String(true))
 
         expect(console.log).toHaveBeenCalledWith(
-          expect.stringContaining('true')
+          expect.stringContaining('true'),
         )
       })
     })
@@ -174,14 +178,22 @@ describe('Logger Utilities', () => {
           Promise.resolve(logger.info('Concurrent message 1')),
           Promise.resolve(logger.error('Concurrent error 1')),
           Promise.resolve(logger.warn('Concurrent warning 1')),
-          Promise.resolve(logger.success('Concurrent success 1'))
+          Promise.resolve(logger.success('Concurrent success 1')),
         ]
 
         return Promise.all(promises).then(() => {
-          expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Concurrent message 1'))
-          expect(console.error).toHaveBeenCalledWith(expect.stringContaining('Concurrent error 1'))
-          expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('Concurrent warning 1'))
-          expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Concurrent success 1'))
+          expect(console.log).toHaveBeenCalledWith(
+            expect.stringContaining('Concurrent message 1'),
+          )
+          expect(console.error).toHaveBeenCalledWith(
+            expect.stringContaining('Concurrent error 1'),
+          )
+          expect(console.warn).toHaveBeenCalledWith(
+            expect.stringContaining('Concurrent warning 1'),
+          )
+          expect(console.log).toHaveBeenCalledWith(
+            expect.stringContaining('Concurrent success 1'),
+          )
         })
       })
 
@@ -191,9 +203,18 @@ describe('Logger Utilities', () => {
         logger.info('Message 3')
 
         expect(console.log).toHaveBeenCalledTimes(3)
-        expect(console.log).toHaveBeenNthCalledWith(1, expect.stringContaining('Message 1'))
-        expect(console.log).toHaveBeenNthCalledWith(2, expect.stringContaining('Message 2'))
-        expect(console.log).toHaveBeenNthCalledWith(3, expect.stringContaining('Message 3'))
+        expect(console.log).toHaveBeenNthCalledWith(
+          1,
+          expect.stringContaining('Message 1'),
+        )
+        expect(console.log).toHaveBeenNthCalledWith(
+          2,
+          expect.stringContaining('Message 2'),
+        )
+        expect(console.log).toHaveBeenNthCalledWith(
+          3,
+          expect.stringContaining('Message 3'),
+        )
       })
     })
 

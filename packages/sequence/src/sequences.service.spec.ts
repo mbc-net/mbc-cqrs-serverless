@@ -1,6 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing'
 import { SequencesService } from './sequences.service'
-import { DynamoDbService, JwtClaims, toISOStringWithTimezone } from '@mbc-cqrs-serverless/core'
+import {
+  DynamoDbService,
+  JwtClaims,
+  toISOStringWithTimezone,
+} from '@mbc-cqrs-serverless/core'
 import { Logger } from '@nestjs/common'
 import { RotateByEnum } from './enums/rotate-by.enum'
 import { FiscalYearOptions } from './interfaces/fiscal-year.interface'
@@ -13,7 +17,6 @@ const optionsMock = {
       requestContext: {
         accountId: '1',
         http: {
-
           protocol: 'HTTP/1.1',
           sourceIp: '127.0.0.1',
           userAgent: 'PostmanRuntime/7.28.4',
@@ -66,7 +69,9 @@ describe('SequencesService', () => {
 
     service = module.get<SequencesService>(SequencesService)
     dynamoDbService = module.get<DynamoDbService>(DynamoDbService)
-    masterService = module.get<SequenceMasterDataProvider>(SequenceMasterDataProvider)
+    masterService = module.get<SequenceMasterDataProvider>(
+      SequenceMasterDataProvider,
+    )
   })
 
   it('should be defined', () => {
@@ -77,7 +82,6 @@ describe('SequencesService', () => {
     expect(dynamoDbService.getTableName).toHaveBeenCalledWith('sequences')
     expect(service['tableName']).toBe(mockTableName)
   })
-
 
   describe('getCurrentSequence', () => {
     it('should call getItem with correct parameters and return the result', async () => {
@@ -107,7 +111,10 @@ describe('SequencesService', () => {
       jest.spyOn(dynamoDbService, 'getItem').mockResolvedValue(mockResponse)
 
       const result = await service.getCurrentSequence(mockKey)
-      expect(dynamoDbService.getItem).toHaveBeenCalledWith(mockTableName, mockKey)
+      expect(dynamoDbService.getItem).toHaveBeenCalledWith(
+        mockTableName,
+        mockKey,
+      )
       expect(result).toEqual(mockResponse)
     })
   })
@@ -120,7 +127,10 @@ describe('SequencesService', () => {
     })
 
     it('should calculate the fiscal year using a custom start month (July)', () => {
-      const options: FiscalYearOptions = { now: new Date('2024-03-15'), startMonth: 7 }
+      const options: FiscalYearOptions = {
+        now: new Date('2024-03-15'),
+        startMonth: 7,
+      }
       const result = service['getFiscalYear'](options)
       expect(result).toBe(71)
     })
@@ -203,36 +213,52 @@ describe('SequencesService', () => {
   describe('getRotateValue', () => {
     it('should return fiscal year when rotateBy is FISCAL_YEARLY', () => {
       const testDate = new Date('2024-02-15')
-      expect(service['getRotateValue'](RotateByEnum.FISCAL_YEARLY, testDate)).toBe('2023')
+      expect(
+        service['getRotateValue'](RotateByEnum.FISCAL_YEARLY, testDate),
+      ).toBe('2023')
 
       const testDate2 = new Date('2024-04-15')
-      expect(service['getRotateValue'](RotateByEnum.FISCAL_YEARLY, testDate2)).toBe('2024')
+      expect(
+        service['getRotateValue'](RotateByEnum.FISCAL_YEARLY, testDate2),
+      ).toBe('2024')
     })
 
     it('should return year when rotateBy is YEARLY', () => {
       const testDate = new Date('2024-06-15')
-      expect(service['getRotateValue'](RotateByEnum.YEARLY, testDate)).toBe('2024')
+      expect(service['getRotateValue'](RotateByEnum.YEARLY, testDate)).toBe(
+        '2024',
+      )
     })
 
     it('should return year and month when rotateBy is MONTHLY', () => {
       const testDate = new Date('2024-06-15')
-      expect(service['getRotateValue'](RotateByEnum.MONTHLY, testDate)).toBe('202406')
+      expect(service['getRotateValue'](RotateByEnum.MONTHLY, testDate)).toBe(
+        '202406',
+      )
 
       const testDate2 = new Date('2024-01-15')
-      expect(service['getRotateValue'](RotateByEnum.MONTHLY, testDate2)).toBe('202401')
+      expect(service['getRotateValue'](RotateByEnum.MONTHLY, testDate2)).toBe(
+        '202401',
+      )
     })
 
     it('should return year, month, and day when rotateBy is DAILY', () => {
       const testDate = new Date('2024-06-15')
-      expect(service['getRotateValue'](RotateByEnum.DAILY, testDate)).toBe('20240615')
+      expect(service['getRotateValue'](RotateByEnum.DAILY, testDate)).toBe(
+        '20240615',
+      )
 
       const testDate2 = new Date('2024-01-05')
-      expect(service['getRotateValue'](RotateByEnum.DAILY, testDate2)).toBe('20240105')
+      expect(service['getRotateValue'](RotateByEnum.DAILY, testDate2)).toBe(
+        '20240105',
+      )
     })
 
     it('should return RotateByEnum.NONE for undefined or unhandled rotateBy', () => {
       expect(service['getRotateValue']()).toBe(RotateByEnum.NONE)
-      expect(service['getRotateValue'](undefined, new Date('2024-06-15'))).toBe(RotateByEnum.NONE)
+      expect(service['getRotateValue'](undefined, new Date('2024-06-15'))).toBe(
+        RotateByEnum.NONE,
+      )
     })
   })
 
@@ -243,36 +269,66 @@ describe('SequencesService', () => {
     })
 
     it('should return true if rotateBy is FISCAL_YEARLY and fiscal year matches', () => {
-      const result = service['isIncrementNo'](RotateByEnum.FISCAL_YEARLY, 2024, 2024, new Date())
+      const result = service['isIncrementNo'](
+        RotateByEnum.FISCAL_YEARLY,
+        2024,
+        2024,
+        new Date(),
+      )
       expect(result).toBe(true)
     })
 
     it('should return false if rotateBy is FISCAL_YEARLY and fiscal year does not match', () => {
-      const result = service['isIncrementNo'](RotateByEnum.FISCAL_YEARLY, 2024, 2023, new Date())
+      const result = service['isIncrementNo'](
+        RotateByEnum.FISCAL_YEARLY,
+        2024,
+        2023,
+        new Date(),
+      )
       expect(result).toBe(false)
     })
 
     it('should return false if rotateBy is MONTHLY and issued year does not match current year', () => {
       const issuedAt = new Date('2023-06-15')
-      const result = service['isIncrementNo'](RotateByEnum.MONTHLY, 2024, 2024, issuedAt)
+      const result = service['isIncrementNo'](
+        RotateByEnum.MONTHLY,
+        2024,
+        2024,
+        issuedAt,
+      )
       expect(result).toBe(false)
     })
 
     it('should return false if rotateBy is MONTHLY and issued month does not match current month but matches year', () => {
       const issuedAt = new Date('2024-05-01')
-      const result = service['isIncrementNo'](RotateByEnum.MONTHLY, 2024, 2024, issuedAt)
+      const result = service['isIncrementNo'](
+        RotateByEnum.MONTHLY,
+        2024,
+        2024,
+        issuedAt,
+      )
       expect(result).toBe(false)
     })
 
     it('should return false if rotateBy is YEARLY and issued year does not match current year', () => {
       const issuedAt = new Date('2023-01-15')
-      const result = service['isIncrementNo'](RotateByEnum.YEARLY, 2024, 2024, issuedAt)
+      const result = service['isIncrementNo'](
+        RotateByEnum.YEARLY,
+        2024,
+        2024,
+        issuedAt,
+      )
       expect(result).toBe(false)
     })
 
     it('should return true if rotateBy is MONTHLY and issued month matches current month and year', () => {
       const issuedAt = new Date()
-      const result = service['isIncrementNo'](RotateByEnum.MONTHLY, 2024, 2024, issuedAt)
+      const result = service['isIncrementNo'](
+        RotateByEnum.MONTHLY,
+        2024,
+        2024,
+        issuedAt,
+      )
       expect(result).toBe(true)
     })
   })
@@ -284,20 +340,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#none',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:44:15+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-        'name': 'none',
-        'sk': 'sequence#TODO#none',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T13:44:16+07:00',
+        code: 'sequence#TODO#none',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:44:15+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+        name: 'none',
+        sk: 'sequence#TODO#none',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T13:44:16+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -305,7 +361,7 @@ describe('SequencesService', () => {
         id: 'SEQ#MBC#sequence#TODO#none',
         no: 1,
         formattedNo: '1',
-        issuedAt: (new Date('2024-11-27T13:44:16+07:00')),
+        issuedAt: new Date('2024-11-27T13:44:16+07:00'),
       })
       const result = await service.generateSequenceItem(
         {
@@ -327,20 +383,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#none',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:44:15+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-        'name': 'none',
-        'sk': 'sequence#TODO#none',
-        'pk': 'SEQ#MBC',
-        'seq': 2,
-        'updatedAt': '2024-11-27T13:44:16+07:00',
+        code: 'sequence#TODO#none',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:44:15+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+        name: 'none',
+        sk: 'sequence#TODO#none',
+        pk: 'SEQ#MBC',
+        seq: 2,
+        updatedAt: '2024-11-27T13:44:16+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -370,20 +426,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#2024',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:54:04+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': 'f4c867f7-0b25-439e-896a-d1df1537d589',
-        'name': 'fiscal_yearly',
-        'sk': 'sequence#TODO#2024',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T13:54:04+07:00',
+        code: 'sequence#TODO#2024',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:54:04+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: 'f4c867f7-0b25-439e-896a-d1df1537d589',
+        name: 'fiscal_yearly',
+        sk: 'sequence#TODO#2024',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T13:54:04+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -406,7 +462,6 @@ describe('SequencesService', () => {
         optionsMock,
       )
       expect(result).toEqual(mockSequenceResponse)
-
     })
     it('should call generateSequenceItem with fiscal yearly rotation, argument is a fiscal year that is the same as the previous fiscal year', async () => {
       const mockMasterData = {
@@ -414,20 +469,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#2024',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:54:04+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': 'f4c867f7-0b25-439e-896a-d1df1537d589',
-        'name': 'fiscal_yearly',
-        'sk': 'sequence#TODO#2024',
-        'pk': 'SEQ#MBC',
-        'seq': 2,
-        'updatedAt': '2024-11-27T13:54:04+07:00',
+        code: 'sequence#TODO#2024',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:54:04+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: 'f4c867f7-0b25-439e-896a-d1df1537d589',
+        name: 'fiscal_yearly',
+        sk: 'sequence#TODO#2024',
+        pk: 'SEQ#MBC',
+        seq: 2,
+        updatedAt: '2024-11-27T13:54:04+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -450,7 +505,6 @@ describe('SequencesService', () => {
         optionsMock,
       )
       expect(result).toEqual(mockSequenceResponse)
-
     })
     it('should call generateSequenceItem with fiscal yearly rotation, argument is a fiscal year other than the previous fiscal year', async () => {
       const mockMasterData = {
@@ -458,20 +512,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#2024',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-03-27T13:54:04+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': 'f4c867f7-0b25-439e-896a-d1df1537d589',
-        'name': 'fiscal_yearly',
-        'sk': 'sequence#TODO#2024',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-03-27T13:54:04+07:00',
+        code: 'sequence#TODO#2024',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-03-27T13:54:04+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: 'f4c867f7-0b25-439e-896a-d1df1537d589',
+        name: 'fiscal_yearly',
+        sk: 'sequence#TODO#2024',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-03-27T13:54:04+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -494,7 +548,6 @@ describe('SequencesService', () => {
         optionsMock,
       )
       expect(result).toEqual(mockSequenceResponse)
-
     })
     it('should call generateSequenceItem with yearly rotation', async () => {
       const mockMasterData = {
@@ -502,20 +555,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#2024',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:54:04+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': 'f4c867f7-0b25-439e-896a-d1df1537d589',
-        'name': 'yearly',
-        'sk': 'sequence#TODO#2024',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T13:54:04+07:00',
+        code: 'sequence#TODO#2024',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:54:04+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: 'f4c867f7-0b25-439e-896a-d1df1537d589',
+        name: 'yearly',
+        sk: 'sequence#TODO#2024',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T13:54:04+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -538,7 +591,6 @@ describe('SequencesService', () => {
         optionsMock,
       )
       expect(result).toEqual(mockSequenceResponse)
-
     })
     it('should call generateSequenceItem with yearly rotation, argument is a year that is the same as the previous year', async () => {
       const mockMasterData = {
@@ -546,20 +598,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#2024',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:54:04+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': 'f4c867f7-0b25-439e-896a-d1df1537d589',
-        'name': 'yearly',
-        'sk': 'sequence#TODO#2024',
-        'pk': 'SEQ#MBC',
-        'seq': 2,
-        'updatedAt': '2024-11-27T13:54:04+07:00',
+        code: 'sequence#TODO#2024',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:54:04+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: 'f4c867f7-0b25-439e-896a-d1df1537d589',
+        name: 'yearly',
+        sk: 'sequence#TODO#2024',
+        pk: 'SEQ#MBC',
+        seq: 2,
+        updatedAt: '2024-11-27T13:54:04+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -582,7 +634,6 @@ describe('SequencesService', () => {
         optionsMock,
       )
       expect(result).toEqual(mockSequenceResponse)
-
     })
     it('should call generateSequenceItem with yearly rotation, argument is a year other than the previous year', async () => {
       const mockMasterData = {
@@ -590,20 +641,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#2025',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2025-03-27T13:54:04+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': 'f4c867f7-0b25-439e-896a-d1df1537d589',
-        'name': 'yearly',
-        'sk': 'sequence#TODO#2025',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2025-03-27T13:54:04+07:00',
+        code: 'sequence#TODO#2025',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2025-03-27T13:54:04+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: 'f4c867f7-0b25-439e-896a-d1df1537d589',
+        name: 'yearly',
+        sk: 'sequence#TODO#2025',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2025-03-27T13:54:04+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -626,7 +677,6 @@ describe('SequencesService', () => {
         optionsMock,
       )
       expect(result).toEqual(mockSequenceResponse)
-
     })
     it('should call generateSequenceItem with monthly rotation', async () => {
       const mockMasterData = {
@@ -634,20 +684,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#202411',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:56:39+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': 'bd482504-6076-46a3-8503-48063f4debd8',
-        'name': 'monthly',
-        'sk': 'sequence#TODO#202411',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T13:56:39+07:00',
+        code: 'sequence#TODO#202411',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:56:39+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: 'bd482504-6076-46a3-8503-48063f4debd8',
+        name: 'monthly',
+        sk: 'sequence#TODO#202411',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T13:56:39+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -670,7 +720,6 @@ describe('SequencesService', () => {
         optionsMock,
       )
       expect(result).toEqual(mockSequenceResponse)
-
     })
     it('should call generateSequenceItem with monthly rotation, argument is a month other than the previous month', async () => {
       const mockMasterData = {
@@ -678,20 +727,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#202411',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:56:39+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': 'bd482504-6076-46a3-8503-48063f4debd8',
-        'name': 'monthly',
-        'sk': 'sequence#TODO#202411',
-        'pk': 'SEQ#MBC',
-        'seq': 2,
-        'updatedAt': '2024-11-27T13:56:39+07:00',
+        code: 'sequence#TODO#202411',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:56:39+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: 'bd482504-6076-46a3-8503-48063f4debd8',
+        name: 'monthly',
+        sk: 'sequence#TODO#202411',
+        pk: 'SEQ#MBC',
+        seq: 2,
+        updatedAt: '2024-11-27T13:56:39+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -714,7 +763,6 @@ describe('SequencesService', () => {
         optionsMock,
       )
       expect(result).toEqual(mockSequenceResponse)
-
     })
     it('should call generateSequenceItem with monthly rotation, argument is a month that is the same as the previous month', async () => {
       const mockMasterData = {
@@ -722,20 +770,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#202412',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-12-27T13:56:39+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': 'bd482504-6076-46a3-8503-48063f4debd8',
-        'name': 'monthly',
-        'sk': 'sequence#TODO#202412',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-12-27T13:56:39+07:00',
+        code: 'sequence#TODO#202412',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-12-27T13:56:39+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: 'bd482504-6076-46a3-8503-48063f4debd8',
+        name: 'monthly',
+        sk: 'sequence#TODO#202412',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-12-27T13:56:39+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -758,7 +806,6 @@ describe('SequencesService', () => {
         optionsMock,
       )
       expect(result).toEqual(mockSequenceResponse)
-
     })
     it('should call generateSequenceItem with daily rotation', async () => {
       const mockMasterData = {
@@ -766,20 +813,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#20241127',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:56:39+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': 'bd482504-6076-46a3-8503-48063f4debd8',
-        'name': 'daily',
-        'sk': 'sequence#TODO#20241127',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T13:56:39+07:00',
+        code: 'sequence#TODO#20241127',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:56:39+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: 'bd482504-6076-46a3-8503-48063f4debd8',
+        name: 'daily',
+        sk: 'sequence#TODO#20241127',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T13:56:39+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -809,20 +856,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#20241127',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:56:39+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': 'bd482504-6076-46a3-8503-48063f4debd8',
-        'name': 'daily',
-        'sk': 'sequence#TODO#20241127',
-        'pk': 'SEQ#MBC',
-        'seq': 2,
-        'updatedAt': '2024-11-27T13:56:39+07:00',
+        code: 'sequence#TODO#20241127',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:56:39+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: 'bd482504-6076-46a3-8503-48063f4debd8',
+        name: 'daily',
+        sk: 'sequence#TODO#20241127',
+        pk: 'SEQ#MBC',
+        seq: 2,
+        updatedAt: '2024-11-27T13:56:39+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -852,20 +899,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#20241227',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-12-27T13:56:39+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': 'bd482504-6076-46a3-8503-48063f4debd8',
-        'name': 'daily',
-        'sk': 'sequence#TODO#20241227',
-        'pk': 'SEQ#MBC',
-        'seq': 2,
-        'updatedAt': '2024-12-27T13:56:39+07:00',
+        code: 'sequence#TODO#20241227',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-12-27T13:56:39+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: 'bd482504-6076-46a3-8503-48063f4debd8',
+        name: 'daily',
+        sk: 'sequence#TODO#20241227',
+        pk: 'SEQ#MBC',
+        seq: 2,
+        updatedAt: '2024-12-27T13:56:39+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -888,7 +935,6 @@ describe('SequencesService', () => {
         optionsMock,
       )
       expect(result).toEqual(mockSequenceResponse)
-
     })
     it('should call generateSequenceItem with none rotation, the arguments have code 1, code 2, code 3, code4, code5', async () => {
       const mockMasterData = {
@@ -896,20 +942,20 @@ describe('SequencesService', () => {
         format: '%%code1%%-%%code2%%-%%code3%%-%%code4%%-%%code5%%-%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#ID2#ID3#ID4#ID5#none',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T14:36:18+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '0ff67305-18b6-4a9e-9226-b4f56fec6592',
-        'name': 'none',
-        'sk': 'sequence#TODO#ID2#ID3#ID4#ID5#none',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T14:36:18+07:00',
+        code: 'sequence#TODO#ID2#ID3#ID4#ID5#none',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T14:36:18+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '0ff67305-18b6-4a9e-9226-b4f56fec6592',
+        name: 'none',
+        sk: 'sequence#TODO#ID2#ID3#ID4#ID5#none',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T14:36:18+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -943,20 +989,20 @@ describe('SequencesService', () => {
         format: '%%code1%%-%%fiscal_year%%-%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#ID2#ID3#ID4#ID5#none',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T14:36:18+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '0ff67305-18b6-4a9e-9226-b4f56fec6592',
-        'name': 'none',
-        'sk': 'sequence#TODO#ID2#ID3#ID4#ID5#none',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T14:36:18+07:00',
+        code: 'sequence#TODO#ID2#ID3#ID4#ID5#none',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T14:36:18+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '0ff67305-18b6-4a9e-9226-b4f56fec6592',
+        name: 'none',
+        sk: 'sequence#TODO#ID2#ID3#ID4#ID5#none',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T14:36:18+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -990,20 +1036,20 @@ describe('SequencesService', () => {
         format: '%%code1%%-%%month%%-%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#none',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-06-13T13:44:16+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '0ff67305-18b6-4a9e-9226-b4f56fec6592',
-        'name': 'none',
-        'sk': 'sequence#TODO#none',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-06-13T13:44:16+07:00',
+        code: 'sequence#TODO#none',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-06-13T13:44:16+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '0ff67305-18b6-4a9e-9226-b4f56fec6592',
+        name: 'none',
+        sk: 'sequence#TODO#none',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-06-13T13:44:16+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -1034,20 +1080,20 @@ describe('SequencesService', () => {
         format: '%%code1%%-%%day%%-%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#none',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-15T14:36:18+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '0ff67305-18b6-4a9e-9226-b4f56fec6592',
-        'name': 'none',
-        'sk': 'sequence#TODO#none',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-15T14:36:18+07:00',
+        code: 'sequence#TODO#none',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-15T14:36:18+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '0ff67305-18b6-4a9e-9226-b4f56fec6592',
+        name: 'none',
+        sk: 'sequence#TODO#none',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-15T14:36:18+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -1078,20 +1124,20 @@ describe('SequencesService', () => {
         registerDate: new Date('2020-01-01'),
       }
       const mockUpdate = {
-        'code': 'sequence#PI#2024',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T17:45:45+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '9fc8d555-f200-4f5d-b3e0-07d2fa9dcd16',
-        'name': 'fiscal_yearly',
-        'sk': 'sequence#PI#2024',
-        'pk': 'SEQ#MBC',
-        'seq': 2,
-        'updatedAt': '2024-11-27T17:46:36+07:00',
+        code: 'sequence#PI#2024',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T17:45:45+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '9fc8d555-f200-4f5d-b3e0-07d2fa9dcd16',
+        name: 'fiscal_yearly',
+        sk: 'sequence#PI#2024',
+        pk: 'SEQ#MBC',
+        seq: 2,
+        updatedAt: '2024-11-27T17:46:36+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -1149,19 +1195,17 @@ describe('SequencesService', () => {
         issuedAt: new Date('2024-11-27T17:46:36+07:00'),
       })
 
-      const result = await service.generateSequenceItem(
-        {
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          params: {
-            code1: 'PI',
-          },
-          date: new Date('2024-11-27T17:46:36+07:00'),
-          rotateBy: RotateByEnum.FISCAL_YEARLY,
-          prefix: 'INV-',
-          postfix: '-POST',
+      const result = await service.generateSequenceItem({
+        tenantCode: tenantCode,
+        typeCode: 'sequence',
+        params: {
+          code1: 'PI',
         },
-      )
+        date: new Date('2024-11-27T17:46:36+07:00'),
+        rotateBy: RotateByEnum.FISCAL_YEARLY,
+        prefix: 'INV-',
+        postfix: '-POST',
+      })
 
       expect(result).toEqual(mockSequenceResponse)
     })
@@ -1172,20 +1216,20 @@ describe('SequencesService', () => {
         format: '%%no%%',
       }
       const mockUpdate = {
-        'code': 'sequence#TODO#none',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:44:15+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-        'name': 'none',
-        'sk': 'sequence#TODO#none',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T13:44:16+07:00',
+        code: 'sequence#TODO#none',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:44:15+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+        name: 'none',
+        sk: 'sequence#TODO#none',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T13:44:16+07:00',
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
@@ -1210,20 +1254,20 @@ describe('SequencesService', () => {
   describe('generateSequenceItemWithProvideSetting', () => {
     it('should generate sequence item with provided settings and none rotation', async () => {
       const mockUpdate = {
-        'code': 'sequence#TODO#none',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:44:15+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-        'name': 'none',
-        'sk': 'sequence#TODO#none',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T13:44:16+07:00',
+        code: 'sequence#TODO#none',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:44:15+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+        name: 'none',
+        sk: 'sequence#TODO#none',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T13:44:16+07:00',
       }
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
       const mockSequenceResponse = new SequenceEntity({
@@ -1249,20 +1293,20 @@ describe('SequencesService', () => {
 
     it('should generate sequence item with provided settings and fiscal yearly rotation', async () => {
       const mockUpdate = {
-        'code': 'sequence#TODO#2024',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:44:15+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-        'name': 'fiscal_yearly',
-        'sk': 'sequence#TODO#2024',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T13:44:16+07:00',
+        code: 'sequence#TODO#2024',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:44:15+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+        name: 'fiscal_yearly',
+        sk: 'sequence#TODO#2024',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T13:44:16+07:00',
       }
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
       const mockSequenceResponse = new SequenceEntity({
@@ -1289,20 +1333,20 @@ describe('SequencesService', () => {
 
     it('should generate sequence item with provided settings and custom format', async () => {
       const mockUpdate = {
-        'code': 'sequence#code1#code2#2024',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:44:15+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-        'name': 'fiscal_yearly',
-        'sk': 'sequence#code1#code2#2024',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T13:44:16+07:00',
+        code: 'sequence#code1#code2#2024',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:44:15+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+        name: 'fiscal_yearly',
+        sk: 'sequence#code1#code2#2024',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T13:44:16+07:00',
       }
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
       const mockSequenceResponse = new SequenceEntity({
@@ -1335,20 +1379,20 @@ describe('SequencesService', () => {
 
     it('should generate sequence item with provided settings and monthly rotation', async () => {
       const mockUpdate = {
-        'code': 'sequence#TODO#202411',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:44:15+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-        'name': 'monthly',
-        'sk': 'sequence#TODO#202411',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T13:44:16+07:00',
+        code: 'sequence#TODO#202411',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:44:15+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+        name: 'monthly',
+        sk: 'sequence#TODO#202411',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T13:44:16+07:00',
       }
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
       const mockSequenceResponse = new SequenceEntity({
@@ -1375,20 +1419,20 @@ describe('SequencesService', () => {
 
     it('should generate sequence item with provided settings without options', async () => {
       const mockUpdate = {
-        'code': 'sequence#TODO#none',
-        'updatedBy': 'system',
-        'createdIp': undefined,
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:44:15+07:00',
-        'updatedIp': undefined,
-        'createdBy': 'system',
-        'requestId': undefined,
-        'name': 'none',
-        'sk': 'sequence#TODO#none',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T13:44:16+07:00',
+        code: 'sequence#TODO#none',
+        updatedBy: 'system',
+        createdIp: undefined,
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:44:15+07:00',
+        updatedIp: undefined,
+        createdBy: 'system',
+        requestId: undefined,
+        name: 'none',
+        sk: 'sequence#TODO#none',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T13:44:16+07:00',
       }
       jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
       const mockSequenceResponse = new SequenceEntity({
@@ -1419,16 +1463,19 @@ describe('SequencesService', () => {
           startMonth: 4,
         }
         jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
-        
+
         const dbError = new Error('DynamoDB connection failed')
         jest.spyOn(dynamoDbService, 'updateItem').mockRejectedValue(dbError)
 
         await expect(
-          service.generateSequenceItem({
-            tenantCode: tenantCode,
-            typeCode: 'sequence',
-            date: new Date('2024-11-27T13:44:15+07:00'),
-          }, optionsMock)
+          service.generateSequenceItem(
+            {
+              tenantCode: tenantCode,
+              typeCode: 'sequence',
+              date: new Date('2024-11-27T13:44:15+07:00'),
+            },
+            optionsMock,
+          ),
         ).rejects.toThrow('DynamoDB connection failed')
       })
 
@@ -1437,14 +1484,17 @@ describe('SequencesService', () => {
         jest.spyOn(dynamoDbService, 'updateItem').mockRejectedValue(dbError)
 
         await expect(
-          service.generateSequenceItemWithProvideSetting({
-            tenantCode: tenantCode,
-            typeCode: 'sequence',
-            date: new Date('2024-11-27T13:44:15+07:00'),
-            format: '%%no%%',
-            registerDate: '2020-01-01',
-            startMonth: 4,
-          }, optionsMock)
+          service.generateSequenceItemWithProvideSetting(
+            {
+              tenantCode: tenantCode,
+              typeCode: 'sequence',
+              date: new Date('2024-11-27T13:44:15+07:00'),
+              format: '%%no%%',
+              registerDate: '2020-01-01',
+              startMonth: 4,
+            },
+            optionsMock,
+          ),
         ).rejects.toThrow('DynamoDB timeout')
       })
 
@@ -1453,7 +1503,9 @@ describe('SequencesService', () => {
         jest.spyOn(dynamoDbService, 'getItem').mockRejectedValue(dbError)
 
         const key = { pk: 'SEQ#MBC', sk: 'sequence#test' }
-        await expect(service.getCurrentSequence(key)).rejects.toThrow('Table not found')
+        await expect(service.getCurrentSequence(key)).rejects.toThrow(
+          'Table not found',
+        )
       })
     })
 
@@ -1463,11 +1515,14 @@ describe('SequencesService', () => {
         jest.spyOn(masterService, 'getData').mockRejectedValue(masterDataError)
 
         await expect(
-          service.generateSequenceItem({
-            tenantCode: tenantCode,
-            typeCode: 'sequence',
-            date: new Date('2024-11-27T13:44:15+07:00'),
-          }, optionsMock)
+          service.generateSequenceItem(
+            {
+              tenantCode: tenantCode,
+              typeCode: 'sequence',
+              date: new Date('2024-11-27T13:44:15+07:00'),
+            },
+            optionsMock,
+          ),
         ).rejects.toThrow('Master data service unavailable')
       })
 
@@ -1475,11 +1530,14 @@ describe('SequencesService', () => {
         jest.spyOn(masterService, 'getData').mockResolvedValue(null)
 
         await expect(
-          service.generateSequenceItem({
-            tenantCode: tenantCode,
-            typeCode: 'sequence',
-            date: new Date('2024-11-27T13:44:15+07:00'),
-          }, optionsMock)
+          service.generateSequenceItem(
+            {
+              tenantCode: tenantCode,
+              typeCode: 'sequence',
+              date: new Date('2024-11-27T13:44:15+07:00'),
+            },
+            optionsMock,
+          ),
         ).rejects.toThrow()
       })
     })
@@ -1494,30 +1552,33 @@ describe('SequencesService', () => {
           startMonth: 4,
         }
         jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
-        
+
         const mockUpdate = {
-          'code': 'sequence#TODO#none',
-          'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'createdIp': '127.0.0.1',
-          'tenantCode': 'MBC',
-          'type': 'sequence',
-          'createdAt': '2024-11-27T13:44:15+07:00',
-          'updatedIp': '127.0.0.1',
-          'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-          'name': 'none',
-          'sk': 'sequence#TODO#none',
-          'pk': 'SEQ#MBC',
-          'seq': 5,
-          'updatedAt': '2024-11-27T13:44:16+07:00',
+          code: 'sequence#TODO#none',
+          updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          createdIp: '127.0.0.1',
+          tenantCode: 'MBC',
+          type: 'sequence',
+          createdAt: '2024-11-27T13:44:15+07:00',
+          updatedIp: '127.0.0.1',
+          createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+          name: 'none',
+          sk: 'sequence#TODO#none',
+          pk: 'SEQ#MBC',
+          seq: 5,
+          updatedAt: '2024-11-27T13:44:16+07:00',
         }
         jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
 
-        const result = await service.generateSequenceItem({
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          date: new Date('2024-11-27T13:44:15+07:00'),
-        }, optionsMock)
+        const result = await service.generateSequenceItem(
+          {
+            tenantCode: tenantCode,
+            typeCode: 'sequence',
+            date: new Date('2024-11-27T13:44:15+07:00'),
+          },
+          optionsMock,
+        )
 
         expect(result.formattedNo).toBe('0005')
       })
@@ -1529,30 +1590,33 @@ describe('SequencesService', () => {
           startMonth: 4,
         }
         jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
-        
+
         const mockUpdate = {
-          'code': 'sequence#TODO#none',
-          'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'createdIp': '127.0.0.1',
-          'tenantCode': 'MBC',
-          'type': 'sequence',
-          'createdAt': '2024-11-27T13:44:15+07:00',
-          'updatedIp': '127.0.0.1',
-          'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-          'name': 'none',
-          'sk': 'sequence#TODO#none',
-          'pk': 'SEQ#MBC',
-          'seq': 123,
-          'updatedAt': '2024-11-27T13:44:16+07:00',
+          code: 'sequence#TODO#none',
+          updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          createdIp: '127.0.0.1',
+          tenantCode: 'MBC',
+          type: 'sequence',
+          createdAt: '2024-11-27T13:44:15+07:00',
+          updatedIp: '127.0.0.1',
+          createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+          name: 'none',
+          sk: 'sequence#TODO#none',
+          pk: 'SEQ#MBC',
+          seq: 123,
+          updatedAt: '2024-11-27T13:44:16+07:00',
         }
         jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
 
-        const result = await service.generateSequenceItem({
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          date: new Date('2024-11-27T13:44:15+07:00'),
-        }, optionsMock)
+        const result = await service.generateSequenceItem(
+          {
+            tenantCode: tenantCode,
+            typeCode: 'sequence',
+            date: new Date('2024-11-27T13:44:15+07:00'),
+          },
+          optionsMock,
+        )
 
         expect(result.formattedNo).toBe('05-000123')
       })
@@ -1564,30 +1628,33 @@ describe('SequencesService', () => {
           startMonth: 4,
         }
         jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
-        
+
         const mockUpdate = {
-          'code': 'sequence#TODO#none',
-          'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'createdIp': '127.0.0.1',
-          'tenantCode': 'MBC',
-          'type': 'sequence',
-          'createdAt': '2024-11-27T13:44:15+07:00',
-          'updatedIp': '127.0.0.1',
-          'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-          'name': 'none',
-          'sk': 'sequence#TODO#none',
-          'pk': 'SEQ#MBC',
-          'seq': 1,
-          'updatedAt': '2024-11-27T13:44:16+07:00',
+          code: 'sequence#TODO#none',
+          updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          createdIp: '127.0.0.1',
+          tenantCode: 'MBC',
+          type: 'sequence',
+          createdAt: '2024-11-27T13:44:15+07:00',
+          updatedIp: '127.0.0.1',
+          createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+          name: 'none',
+          sk: 'sequence#TODO#none',
+          pk: 'SEQ#MBC',
+          seq: 1,
+          updatedAt: '2024-11-27T13:44:16+07:00',
         }
         jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
 
-        const result = await service.generateSequenceItem({
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          date: new Date('2024-11-27T13:44:15+07:00'),
-        }, optionsMock)
+        const result = await service.generateSequenceItem(
+          {
+            tenantCode: tenantCode,
+            typeCode: 'sequence',
+            date: new Date('2024-11-27T13:44:15+07:00'),
+          },
+          optionsMock,
+        )
 
         expect(result.formattedNo).toBe('undefined_key-1')
       })
@@ -1599,30 +1666,33 @@ describe('SequencesService', () => {
           startMonth: 4,
         }
         jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
-        
+
         const mockUpdate = {
-          'code': 'sequence#TODO#none',
-          'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'createdIp': '127.0.0.1',
-          'tenantCode': 'MBC',
-          'type': 'sequence',
-          'createdAt': '2024-11-27T13:44:15+07:00',
-          'updatedIp': '127.0.0.1',
-          'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-          'name': 'none',
-          'sk': 'sequence#TODO#none',
-          'pk': 'SEQ#MBC',
-          'seq': 42,
-          'updatedAt': '2024-11-27T13:44:16+07:00',
+          code: 'sequence#TODO#none',
+          updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          createdIp: '127.0.0.1',
+          tenantCode: 'MBC',
+          type: 'sequence',
+          createdAt: '2024-11-27T13:44:15+07:00',
+          updatedIp: '127.0.0.1',
+          createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+          name: 'none',
+          sk: 'sequence#TODO#none',
+          pk: 'SEQ#MBC',
+          seq: 42,
+          updatedAt: '2024-11-27T13:44:16+07:00',
         }
         jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
 
-        const result = await service.generateSequenceItem({
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          date: new Date('2024-11-27T13:44:15+07:00'),
-        }, optionsMock)
+        const result = await service.generateSequenceItem(
+          {
+            tenantCode: tenantCode,
+            typeCode: 'sequence',
+            date: new Date('2024-11-27T13:44:15+07:00'),
+          },
+          optionsMock,
+        )
 
         expect(result.formattedNo).toBe('PREFIX_42_SUFFIX')
       })
@@ -1634,30 +1704,33 @@ describe('SequencesService', () => {
           startMonth: 4,
         }
         jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
-        
+
         const mockUpdate = {
-          'code': 'sequence#TODO#none',
-          'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'createdIp': '127.0.0.1',
-          'tenantCode': 'MBC',
-          'type': 'sequence',
-          'createdAt': '2024-11-27T13:44:15+07:00',
-          'updatedIp': '127.0.0.1',
-          'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-          'name': 'none',
-          'sk': 'sequence#TODO#none',
-          'pk': 'SEQ#MBC',
-          'seq': 1,
-          'updatedAt': '2024-11-27T13:44:16+07:00',
+          code: 'sequence#TODO#none',
+          updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          createdIp: '127.0.0.1',
+          tenantCode: 'MBC',
+          type: 'sequence',
+          createdAt: '2024-11-27T13:44:15+07:00',
+          updatedIp: '127.0.0.1',
+          createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+          name: 'none',
+          sk: 'sequence#TODO#none',
+          pk: 'SEQ#MBC',
+          seq: 1,
+          updatedAt: '2024-11-27T13:44:16+07:00',
         }
         jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
 
-        const result = await service.generateSequenceItem({
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          date: new Date('2024-11-27T13:44:15+07:00'),
-        }, optionsMock)
+        const result = await service.generateSequenceItem(
+          {
+            tenantCode: tenantCode,
+            typeCode: 'sequence',
+            date: new Date('2024-11-27T13:44:15+07:00'),
+          },
+          optionsMock,
+        )
 
         expect(result.formattedNo).toBe('')
       })
@@ -1671,31 +1744,34 @@ describe('SequencesService', () => {
           startMonth: 4,
         }
         jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
-        
+
         const mockUpdate = {
-          'code': 'sequence#TODO#none',
-          'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'createdIp': '127.0.0.1',
-          'tenantCode': 'MBC',
-          'type': 'sequence',
-          'createdAt': '2024-11-27T13:44:15+07:00',
-          'updatedIp': '127.0.0.1',
-          'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-          'name': 'none',
-          'sk': 'sequence#TODO#none',
-          'pk': 'SEQ#MBC',
-          'seq': 1,
-          'updatedAt': '2024-11-27T13:44:16+07:00',
+          code: 'sequence#TODO#none',
+          updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          createdIp: '127.0.0.1',
+          tenantCode: 'MBC',
+          type: 'sequence',
+          createdAt: '2024-11-27T13:44:15+07:00',
+          updatedIp: '127.0.0.1',
+          createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+          name: 'none',
+          sk: 'sequence#TODO#none',
+          pk: 'SEQ#MBC',
+          seq: 1,
+          updatedAt: '2024-11-27T13:44:16+07:00',
         }
         jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
 
         await expect(
-          service.generateSequenceItem({
-            tenantCode: tenantCode,
-            typeCode: 'sequence',
-            date: new Date('2024-11-27T13:44:15+07:00'),
-          }, optionsMock)
+          service.generateSequenceItem(
+            {
+              tenantCode: tenantCode,
+              typeCode: 'sequence',
+              date: new Date('2024-11-27T13:44:15+07:00'),
+            },
+            optionsMock,
+          ),
         ).rejects.toThrow()
       })
     })
@@ -1710,30 +1786,33 @@ describe('SequencesService', () => {
           startMonth: 4,
         }
         jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
-        
+
         const mockUpdate = {
-          'code': 'sequence#TODO#none',
-          'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'createdIp': '127.0.0.1',
-          'tenantCode': 'MBC',
-          'type': 'sequence',
-          'createdAt': '2024-11-27T13:44:15+07:00',
-          'updatedIp': '127.0.0.1',
-          'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-          'name': 'none',
-          'sk': 'sequence#TODO#none',
-          'pk': 'SEQ#MBC',
-          'seq': 1,
-          'updatedAt': '2024-11-27T13:44:16+07:00',
+          code: 'sequence#TODO#none',
+          updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          createdIp: '127.0.0.1',
+          tenantCode: 'MBC',
+          type: 'sequence',
+          createdAt: '2024-11-27T13:44:15+07:00',
+          updatedIp: '127.0.0.1',
+          createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+          name: 'none',
+          sk: 'sequence#TODO#none',
+          pk: 'SEQ#MBC',
+          seq: 1,
+          updatedAt: '2024-11-27T13:44:16+07:00',
         }
         jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
 
-        const result = await service.generateSequenceItem({
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          date: new Date('2024-11-27T13:44:15+07:00'),
-        }, optionsMock)
+        const result = await service.generateSequenceItem(
+          {
+            tenantCode: tenantCode,
+            typeCode: 'sequence',
+            date: new Date('2024-11-27T13:44:15+07:00'),
+          },
+          optionsMock,
+        )
 
         expect(result.formattedNo).toBe('fiscal_year-1')
       })
@@ -1748,31 +1827,34 @@ describe('SequencesService', () => {
 
         // Use June 15 to avoid timezone boundary issues
         const mockUpdate = {
-          'code': 'sequence#TODO#20990615',
-          'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'createdIp': '127.0.0.1',
-          'tenantCode': 'MBC',
-          'type': 'sequence',
-          'createdAt': '2099-06-15T12:00:00Z',
-          'updatedIp': '127.0.0.1',
-          'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-          'name': 'daily',
-          'sk': 'sequence#TODO#20990615',
-          'pk': 'SEQ#MBC',
-          'seq': 1,
-          'updatedAt': '2099-06-15T12:00:00Z',
+          code: 'sequence#TODO#20990615',
+          updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          createdIp: '127.0.0.1',
+          tenantCode: 'MBC',
+          type: 'sequence',
+          createdAt: '2099-06-15T12:00:00Z',
+          updatedIp: '127.0.0.1',
+          createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+          name: 'daily',
+          sk: 'sequence#TODO#20990615',
+          pk: 'SEQ#MBC',
+          seq: 1,
+          updatedAt: '2099-06-15T12:00:00Z',
         }
         jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
 
         // Use mid-year date to avoid timezone boundary issues
         const futureDate = new Date('2099-06-15T12:00:00Z')
-        const result = await service.generateSequenceItem({
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          date: futureDate,
-          rotateBy: RotateByEnum.DAILY,
-        }, optionsMock)
+        const result = await service.generateSequenceItem(
+          {
+            tenantCode: tenantCode,
+            typeCode: 'sequence',
+            date: futureDate,
+            rotateBy: RotateByEnum.DAILY,
+          },
+          optionsMock,
+        )
 
         expect(result.formattedNo).toBe('80-1')
       })
@@ -1789,32 +1871,35 @@ describe('SequencesService', () => {
         // June (6) >= April (4), so fiscal year = 1899
         // fiscal_year_value = 1899 - 2020 + 1 = -120
         const mockUpdate = {
-          'code': 'sequence#TODO#18990615',
-          'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'createdIp': '127.0.0.1',
-          'tenantCode': 'MBC',
-          'type': 'sequence',
-          'createdAt': '1899-06-15T12:00:00Z',
-          'updatedIp': '127.0.0.1',
-          'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-          'name': 'daily',
-          'sk': 'sequence#TODO#18990615',
-          'pk': 'SEQ#MBC',
-          'seq': 1,
-          'updatedAt': '1899-06-15T12:00:00Z',
+          code: 'sequence#TODO#18990615',
+          updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          createdIp: '127.0.0.1',
+          tenantCode: 'MBC',
+          type: 'sequence',
+          createdAt: '1899-06-15T12:00:00Z',
+          updatedIp: '127.0.0.1',
+          createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+          name: 'daily',
+          sk: 'sequence#TODO#18990615',
+          pk: 'SEQ#MBC',
+          seq: 1,
+          updatedAt: '1899-06-15T12:00:00Z',
         }
         jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
 
         // Use June 15, 1899 to avoid timezone boundary issues
         // June (6) >= April (4), so fiscal year = 1899, value = -120
         const pastDate = new Date('1899-06-15T12:00:00Z')
-        const result = await service.generateSequenceItem({
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          date: pastDate,
-          rotateBy: RotateByEnum.DAILY,
-        }, optionsMock)
+        const result = await service.generateSequenceItem(
+          {
+            tenantCode: tenantCode,
+            typeCode: 'sequence',
+            date: pastDate,
+            rotateBy: RotateByEnum.DAILY,
+          },
+          optionsMock,
+        )
 
         expect(result.formattedNo).toBe('-120-1')
       })
@@ -1823,21 +1908,27 @@ describe('SequencesService', () => {
     describe('Parameter validation', () => {
       it('should handle missing tenantCode gracefully', async () => {
         await expect(
-          service.generateSequenceItem({
-            tenantCode: '',
-            typeCode: 'sequence',
-            date: new Date('2024-11-27T13:44:15+07:00'),
-          }, optionsMock)
+          service.generateSequenceItem(
+            {
+              tenantCode: '',
+              typeCode: 'sequence',
+              date: new Date('2024-11-27T13:44:15+07:00'),
+            },
+            optionsMock,
+          ),
         ).rejects.toThrow()
       })
 
       it('should handle missing typeCode gracefully', async () => {
         await expect(
-          service.generateSequenceItem({
-            tenantCode: tenantCode,
-            typeCode: '',
-            date: new Date('2024-11-27T13:44:15+07:00'),
-          }, optionsMock)
+          service.generateSequenceItem(
+            {
+              tenantCode: tenantCode,
+              typeCode: '',
+              date: new Date('2024-11-27T13:44:15+07:00'),
+            },
+            optionsMock,
+          ),
         ).rejects.toThrow()
       })
 
@@ -1848,30 +1939,33 @@ describe('SequencesService', () => {
           startMonth: 4,
         }
         jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
-        
+
         const mockUpdate = {
-          'code': 'sequence#TODO#none',
-          'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'createdIp': '127.0.0.1',
-          'tenantCode': 'MBC',
-          'type': 'sequence',
-          'createdAt': expect.any(String),
-          'updatedIp': '127.0.0.1',
-          'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-          'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-          'name': 'none',
-          'sk': 'sequence#TODO#none',
-          'pk': 'SEQ#MBC',
-          'seq': 1,
-          'updatedAt': expect.any(String),
+          code: 'sequence#TODO#none',
+          updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          createdIp: '127.0.0.1',
+          tenantCode: 'MBC',
+          type: 'sequence',
+          createdAt: expect.any(String),
+          updatedIp: '127.0.0.1',
+          createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+          requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+          name: 'none',
+          sk: 'sequence#TODO#none',
+          pk: 'SEQ#MBC',
+          seq: 1,
+          updatedAt: expect.any(String),
         }
         jest.spyOn(dynamoDbService, 'updateItem').mockResolvedValue(mockUpdate)
 
-        const result = await service.generateSequenceItem({
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          date: undefined,
-        }, optionsMock)
+        const result = await service.generateSequenceItem(
+          {
+            tenantCode: tenantCode,
+            typeCode: 'sequence',
+            date: undefined,
+          },
+          optionsMock,
+        )
 
         expect(result.no).toBe(1)
         expect(result.formattedNo).toBe('1')
@@ -1887,55 +1981,65 @@ describe('SequencesService', () => {
         startMonth: 4,
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
-      
+
       const mockUpdate1 = {
-        'code': 'sequence#TODO#none',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:44:15+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-        'name': 'none',
-        'sk': 'sequence#TODO#none',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T13:44:16+07:00',
+        code: 'sequence#TODO#none',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:44:15+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+        name: 'none',
+        sk: 'sequence#TODO#none',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T13:44:16+07:00',
       }
-      
+
       const mockUpdate2 = {
         ...mockUpdate1,
         seq: 2,
       }
-      
+
       const mockUpdate3 = {
         ...mockUpdate1,
         seq: 3,
       }
 
-      jest.spyOn(dynamoDbService, 'updateItem')
+      jest
+        .spyOn(dynamoDbService, 'updateItem')
         .mockResolvedValueOnce(mockUpdate1)
         .mockResolvedValueOnce(mockUpdate2)
         .mockResolvedValueOnce(mockUpdate3)
 
       const promises = [
-        service.generateSequenceItem({
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          date: new Date('2024-11-27T13:44:15+07:00'),
-        }, optionsMock),
-        service.generateSequenceItem({
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          date: new Date('2024-11-27T13:44:15+07:00'),
-        }, optionsMock),
-        service.generateSequenceItem({
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          date: new Date('2024-11-27T13:44:15+07:00'),
-        }, optionsMock),
+        service.generateSequenceItem(
+          {
+            tenantCode: tenantCode,
+            typeCode: 'sequence',
+            date: new Date('2024-11-27T13:44:15+07:00'),
+          },
+          optionsMock,
+        ),
+        service.generateSequenceItem(
+          {
+            tenantCode: tenantCode,
+            typeCode: 'sequence',
+            date: new Date('2024-11-27T13:44:15+07:00'),
+          },
+          optionsMock,
+        ),
+        service.generateSequenceItem(
+          {
+            tenantCode: tenantCode,
+            typeCode: 'sequence',
+            date: new Date('2024-11-27T13:44:15+07:00'),
+          },
+          optionsMock,
+        ),
       ]
 
       const results = await Promise.all(promises)
@@ -1955,58 +2059,65 @@ describe('SequencesService', () => {
         startMonth: 4,
       }
       jest.spyOn(masterService, 'getData').mockResolvedValue(mockMasterData)
-      
+
       const mockUpdateNone = {
-        'code': 'sequence#TODO#none',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:44:15+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-        'name': 'none',
-        'sk': 'sequence#TODO#none',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T13:44:16+07:00',
-      }
-      
-      const mockUpdateDaily = {
-        'code': 'sequence#TODO#20241127',
-        'updatedBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'createdIp': '127.0.0.1',
-        'tenantCode': 'MBC',
-        'type': 'sequence',
-        'createdAt': '2024-11-27T13:44:15+07:00',
-        'updatedIp': '127.0.0.1',
-        'createdBy': '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
-        'requestId': '7724a67e-ded6-4ebb-9c88-c14070e24012',
-        'name': 'daily',
-        'sk': 'sequence#TODO#20241127',
-        'pk': 'SEQ#MBC',
-        'seq': 1,
-        'updatedAt': '2024-11-27T13:44:16+07:00',
+        code: 'sequence#TODO#none',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:44:15+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+        name: 'none',
+        sk: 'sequence#TODO#none',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T13:44:16+07:00',
       }
 
-      jest.spyOn(dynamoDbService, 'updateItem')
+      const mockUpdateDaily = {
+        code: 'sequence#TODO#20241127',
+        updatedBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        createdIp: '127.0.0.1',
+        tenantCode: 'MBC',
+        type: 'sequence',
+        createdAt: '2024-11-27T13:44:15+07:00',
+        updatedIp: '127.0.0.1',
+        createdBy: '92ca4f68-9ac6-4080-9ae2-2f02a86206a4',
+        requestId: '7724a67e-ded6-4ebb-9c88-c14070e24012',
+        name: 'daily',
+        sk: 'sequence#TODO#20241127',
+        pk: 'SEQ#MBC',
+        seq: 1,
+        updatedAt: '2024-11-27T13:44:16+07:00',
+      }
+
+      jest
+        .spyOn(dynamoDbService, 'updateItem')
         .mockResolvedValueOnce(mockUpdateNone)
         .mockResolvedValueOnce(mockUpdateDaily)
 
       const promises = [
-        service.generateSequenceItem({
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          date: new Date('2024-11-27T13:44:15+07:00'),
-          rotateBy: RotateByEnum.NONE,
-        }, optionsMock),
-        service.generateSequenceItem({
-          tenantCode: tenantCode,
-          typeCode: 'sequence',
-          date: new Date('2024-11-27T13:44:15+07:00'),
-          rotateBy: RotateByEnum.DAILY,
-        }, optionsMock),
+        service.generateSequenceItem(
+          {
+            tenantCode: tenantCode,
+            typeCode: 'sequence',
+            date: new Date('2024-11-27T13:44:15+07:00'),
+            rotateBy: RotateByEnum.NONE,
+          },
+          optionsMock,
+        ),
+        service.generateSequenceItem(
+          {
+            tenantCode: tenantCode,
+            typeCode: 'sequence',
+            date: new Date('2024-11-27T13:44:15+07:00'),
+            rotateBy: RotateByEnum.DAILY,
+          },
+          optionsMock,
+        ),
       ]
 
       const results = await Promise.all(promises)

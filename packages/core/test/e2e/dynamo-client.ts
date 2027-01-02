@@ -62,7 +62,8 @@ const listItemsByPk = async (
       ExclusiveStartKey: startFromSk
         ? toDdbKey({ pk, sk: startFromSk })
         : undefined,
-      KeyConditionExpression: 'pk = :pk' + (sk ? ` and ${sk.skExpression}` : ''),
+      KeyConditionExpression:
+        'pk = :pk' + (sk ? ` and ${sk.skExpression}` : ''),
       ExpressionAttributeNames: sk?.skAttributeNames,
       ExpressionAttributeValues: await objToDdbItem(tableName, {
         ...sk?.skAttributeValues,

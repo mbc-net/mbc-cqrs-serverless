@@ -154,10 +154,7 @@ describe('Cross-Service Error Propagation Behavioral Tests', () => {
         try {
           return await this.repository.findById(id)
         } catch (error) {
-          throw new ServiceError(
-            `Failed to get item ${id}`,
-            error as Error,
-          )
+          throw new ServiceError(`Failed to get item ${id}`, error as Error)
         }
       }
 
@@ -229,7 +226,9 @@ describe('Cross-Service Error Propagation Behavioral Tests', () => {
       const success = Promise.resolve('ok')
       const failure = Promise.reject(new Error('One failed'))
 
-      await expect(Promise.all([success, failure])).rejects.toThrow('One failed')
+      await expect(Promise.all([success, failure])).rejects.toThrow(
+        'One failed',
+      )
     })
 
     it('should capture all errors with Promise.allSettled', async () => {
@@ -257,14 +256,17 @@ describe('Cross-Service Error Propagation Behavioral Tests', () => {
         Promise.resolve(3),
       ]
 
-      const results: Array<{ success: boolean; value?: number; error?: string }> =
-        await Promise.all(
-          operations.map((op) =>
-            op
-              .then((value) => ({ success: true, value }))
-              .catch((error) => ({ success: false, error: error.message })),
-          ),
-        )
+      const results: Array<{
+        success: boolean
+        value?: number
+        error?: string
+      }> = await Promise.all(
+        operations.map((op) =>
+          op
+            .then((value) => ({ success: true, value }))
+            .catch((error) => ({ success: false, error: error.message })),
+        ),
+      )
 
       expect(results[0]).toEqual({ success: true, value: 1 })
       expect(results[1]).toEqual({ success: false, error: 'Op 2 failed' })
@@ -387,10 +389,7 @@ describe('Cross-Service Error Propagation Behavioral Tests', () => {
         )
 
         if (errors.length > 0) {
-          throw new AggregateError(
-            `${errors.length} handlers failed`,
-            errors,
-          )
+          throw new AggregateError(`${errors.length} handlers failed`, errors)
         }
       }
 
@@ -497,9 +496,7 @@ describe('Cross-Service Error Propagation Behavioral Tests', () => {
         }
       }
 
-      const serializeError = (
-        error: Error,
-      ): Record<string, any> => {
+      const serializeError = (error: Error): Record<string, any> => {
         return {
           name: error.name,
           message: error.message,

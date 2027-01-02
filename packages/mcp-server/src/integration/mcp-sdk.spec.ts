@@ -48,7 +48,7 @@ class TestMcpServer {
    */
   setRequestHandler(
     schema: { shape: { method: { value: string } } },
-    handler: (request: any) => Promise<any>
+    handler: (request: any) => Promise<any>,
   ): void {
     const method = schema.shape.method.value
     this.handlers.set(method, handler)
@@ -60,7 +60,10 @@ class TestMcpServer {
   async handleRequest(method: string, params?: any): Promise<any> {
     const handler = this.handlers.get(method)
     if (!handler) {
-      throw new McpError(ErrorCode.MethodNotFound, `Method not found: ${method}`)
+      throw new McpError(
+        ErrorCode.MethodNotFound,
+        `Method not found: ${method}`,
+      )
     }
     return handler({ method, params })
   }
@@ -84,7 +87,7 @@ describe('MCP SDK Integration Tests', () => {
             tools: {},
             prompts: {},
           },
-        }
+        },
       )
 
       expect(server).toBeDefined()
@@ -99,7 +102,7 @@ describe('MCP SDK Integration Tests', () => {
 
       const server = new Server(
         { name: 'test-server', version: '1.0.0' },
-        { capabilities }
+        { capabilities },
       )
 
       expect(server).toBeDefined()
@@ -112,7 +115,7 @@ describe('MCP SDK Integration Tests', () => {
           capabilities: {
             tools: {},
           },
-        }
+        },
       )
 
       // This should not throw
@@ -138,7 +141,7 @@ describe('MCP SDK Integration Tests', () => {
 
     it('should return a list of tools with correct structure', async () => {
       const result = (await testServer.handleRequest(
-        'tools/list'
+        'tools/list',
       )) as ListToolsResult
 
       expect(result).toHaveProperty('tools')
@@ -148,7 +151,7 @@ describe('MCP SDK Integration Tests', () => {
 
     it('should return tools with required properties (name, description, inputSchema)', async () => {
       const result = (await testServer.handleRequest(
-        'tools/list'
+        'tools/list',
       )) as ListToolsResult
 
       result.tools.forEach((tool: Tool) => {
@@ -170,7 +173,7 @@ describe('MCP SDK Integration Tests', () => {
 
     it('should include expected MBC tools', async () => {
       const result = (await testServer.handleRequest(
-        'tools/list'
+        'tools/list',
       )) as ListToolsResult
       const toolNames = result.tools.map((t: Tool) => t.name)
 
@@ -183,7 +186,7 @@ describe('MCP SDK Integration Tests', () => {
 
     it('should conform to MCP Tool schema', async () => {
       const result = (await testServer.handleRequest(
-        'tools/list'
+        'tools/list',
       )) as ListToolsResult
 
       result.tools.forEach((tool: Tool) => {
@@ -214,7 +217,7 @@ describe('MCP SDK Integration Tests', () => {
         return await handleToolCall(
           request.params.name,
           request.params.arguments || {},
-          testServer.getProjectPath()
+          testServer.getProjectPath(),
         )
       })
     })
@@ -279,7 +282,7 @@ describe('MCP SDK Integration Tests', () => {
         return await handleToolCall(
           request.params.name,
           request.params.arguments || {},
-          badServer.getProjectPath()
+          badServer.getProjectPath(),
         )
       })
 
@@ -308,7 +311,7 @@ describe('MCP SDK Integration Tests', () => {
 
     it('should return a list of resources', async () => {
       const result = (await testServer.handleRequest(
-        'resources/list'
+        'resources/list',
       )) as ListResourcesResult
 
       expect(result).toHaveProperty('resources')
@@ -318,7 +321,7 @@ describe('MCP SDK Integration Tests', () => {
 
     it('should return resources with required properties (uri, name)', async () => {
       const result = (await testServer.handleRequest(
-        'resources/list'
+        'resources/list',
       )) as ListResourcesResult
 
       result.resources.forEach((resource: Resource) => {
@@ -333,7 +336,7 @@ describe('MCP SDK Integration Tests', () => {
 
     it('should include expected MBC resources', async () => {
       const result = (await testServer.handleRequest(
-        'resources/list'
+        'resources/list',
       )) as ListResourcesResult
       const resourceUris = result.resources.map((r: Resource) => r.uri)
 
@@ -345,12 +348,12 @@ describe('MCP SDK Integration Tests', () => {
 
     it('should include mimeType where applicable', async () => {
       const result = (await testServer.handleRequest(
-        'resources/list'
+        'resources/list',
       )) as ListResourcesResult
 
       // Some resources should have mimeType
       const resourcesWithMimeType = result.resources.filter(
-        (r: Resource) => r.mimeType
+        (r: Resource) => r.mimeType,
       )
       expect(resourcesWithMimeType.length).toBeGreaterThanOrEqual(0)
     })
@@ -362,12 +365,15 @@ describe('MCP SDK Integration Tests', () => {
 
     beforeEach(() => {
       testServer = new TestMcpServer(projectPath)
-      testServer.setRequestHandler(ReadResourceRequestSchema, async (request) => {
-        return await handleResourceRead(
-          request.params.uri,
-          testServer.getProjectPath()
-        )
-      })
+      testServer.setRequestHandler(
+        ReadResourceRequestSchema,
+        async (request) => {
+          return await handleResourceRead(
+            request.params.uri,
+            testServer.getProjectPath(),
+          )
+        },
+      )
     })
 
     it('should read documentation resource', async () => {
@@ -408,7 +414,7 @@ describe('MCP SDK Integration Tests', () => {
       await expect(
         testServer.handleRequest('resources/read', {
           uri: 'mbc://unknown/resource',
-        })
+        }),
       ).rejects.toThrow()
     })
 
@@ -439,7 +445,7 @@ describe('MCP SDK Integration Tests', () => {
 
     it('should return a list of prompts', async () => {
       const result = (await testServer.handleRequest(
-        'prompts/list'
+        'prompts/list',
       )) as ListPromptsResult
 
       expect(result).toHaveProperty('prompts')
@@ -449,7 +455,7 @@ describe('MCP SDK Integration Tests', () => {
 
     it('should return prompts with required properties (name, description, arguments)', async () => {
       const result = (await testServer.handleRequest(
-        'prompts/list'
+        'prompts/list',
       )) as ListPromptsResult
 
       result.prompts.forEach((prompt: Prompt) => {
@@ -466,7 +472,7 @@ describe('MCP SDK Integration Tests', () => {
 
     it('should include expected MBC prompts', async () => {
       const result = (await testServer.handleRequest(
-        'prompts/list'
+        'prompts/list',
       )) as ListPromptsResult
       const promptNames = result.prompts.map((p: Prompt) => p.name)
 
@@ -477,7 +483,7 @@ describe('MCP SDK Integration Tests', () => {
 
     it('should define argument structure correctly', async () => {
       const result = (await testServer.handleRequest(
-        'prompts/list'
+        'prompts/list',
       )) as ListPromptsResult
 
       result.prompts.forEach((prompt: Prompt) => {
@@ -509,7 +515,7 @@ describe('MCP SDK Integration Tests', () => {
       testServer.setRequestHandler(GetPromptRequestSchema, async (request) => {
         return handlePromptGet(
           request.params.name,
-          request.params.arguments || {}
+          request.params.arguments || {},
         )
       })
     })
@@ -546,10 +552,10 @@ describe('MCP SDK Integration Tests', () => {
       })) as GetPromptResult
 
       const userMessages = result.messages.filter(
-        (m: PromptMessage) => m.role === 'user'
+        (m: PromptMessage) => m.role === 'user',
       )
       const assistantMessages = result.messages.filter(
-        (m: PromptMessage) => m.role === 'assistant'
+        (m: PromptMessage) => m.role === 'assistant',
       )
 
       expect(userMessages.length).toBeGreaterThan(0)
@@ -583,7 +589,9 @@ describe('MCP SDK Integration Tests', () => {
       })) as GetPromptResult
 
       expect(result).toHaveProperty('messages')
-      expect((result.messages[0].content as any).text).toContain('Unknown prompt')
+      expect((result.messages[0].content as any).text).toContain(
+        'Unknown prompt',
+      )
     })
 
     it('should handle missing optional arguments', async () => {
@@ -602,7 +610,7 @@ describe('MCP SDK Integration Tests', () => {
       it('should handle MethodNotFound error', () => {
         const error = new McpError(
           ErrorCode.MethodNotFound,
-          'Method not found: unknown/method'
+          'Method not found: unknown/method',
         )
 
         expect(error.code).toBe(ErrorCode.MethodNotFound)
@@ -614,7 +622,7 @@ describe('MCP SDK Integration Tests', () => {
       it('should handle InvalidParams error', () => {
         const error = new McpError(
           ErrorCode.InvalidParams,
-          'Invalid parameters'
+          'Invalid parameters',
         )
 
         expect(error.code).toBe(ErrorCode.InvalidParams)
@@ -626,7 +634,7 @@ describe('MCP SDK Integration Tests', () => {
       it('should handle InternalError', () => {
         const error = new McpError(
           ErrorCode.InternalError,
-          'Internal server error'
+          'Internal server error',
         )
 
         expect(error.code).toBe(ErrorCode.InternalError)
@@ -652,7 +660,7 @@ describe('MCP SDK Integration Tests', () => {
         const error = new McpError(
           ErrorCode.InternalError,
           'Error with data',
-          errorData
+          errorData,
         )
 
         expect(error.data).toEqual(errorData)
@@ -683,7 +691,7 @@ describe('MCP SDK Integration Tests', () => {
 
       it('should throw MethodNotFound for unregistered methods', async () => {
         await expect(
-          testServer.handleRequest('unknown/method')
+          testServer.handleRequest('unknown/method'),
         ).rejects.toThrow(McpError)
 
         try {
@@ -722,7 +730,7 @@ describe('MCP SDK Integration Tests', () => {
     describe('ListResourcesRequest', () => {
       it('should have method "resources/list"', () => {
         expect(ListResourcesRequestSchema.shape.method.value).toBe(
-          'resources/list'
+          'resources/list',
         )
       })
     })
@@ -730,7 +738,7 @@ describe('MCP SDK Integration Tests', () => {
     describe('ReadResourceRequest', () => {
       it('should have method "resources/read"', () => {
         expect(ReadResourceRequestSchema.shape.method.value).toBe(
-          'resources/read'
+          'resources/read',
         )
       })
 
@@ -775,12 +783,15 @@ describe('MCP SDK Integration Tests', () => {
         return { resources: registerResources() }
       })
 
-      testServer.setRequestHandler(ReadResourceRequestSchema, async (request) => {
-        return await handleResourceRead(
-          request.params.uri,
-          testServer.getProjectPath()
-        )
-      })
+      testServer.setRequestHandler(
+        ReadResourceRequestSchema,
+        async (request) => {
+          return await handleResourceRead(
+            request.params.uri,
+            testServer.getProjectPath(),
+          )
+        },
+      )
 
       testServer.setRequestHandler(ListToolsRequestSchema, async () => {
         return { tools: registerTools() }
@@ -790,7 +801,7 @@ describe('MCP SDK Integration Tests', () => {
         return await handleToolCall(
           request.params.name,
           request.params.arguments || {},
-          testServer.getProjectPath()
+          testServer.getProjectPath(),
         )
       })
 
@@ -801,7 +812,7 @@ describe('MCP SDK Integration Tests', () => {
       testServer.setRequestHandler(GetPromptRequestSchema, async (request) => {
         return handlePromptGet(
           request.params.name,
-          request.params.arguments || {}
+          request.params.arguments || {},
         )
       })
     })
@@ -809,13 +820,13 @@ describe('MCP SDK Integration Tests', () => {
     it('should handle complete workflow: list tools -> call tool', async () => {
       // List tools
       const listResult = (await testServer.handleRequest(
-        'tools/list'
+        'tools/list',
       )) as ListToolsResult
       expect(listResult.tools.length).toBeGreaterThan(0)
 
       // Find a tool
       const analyzeProjectTool = listResult.tools.find(
-        (t: Tool) => t.name === 'mbc_analyze_project'
+        (t: Tool) => t.name === 'mbc_analyze_project',
       )
       expect(analyzeProjectTool).toBeDefined()
 
@@ -832,13 +843,13 @@ describe('MCP SDK Integration Tests', () => {
     it('should handle complete workflow: list resources -> read resource', async () => {
       // List resources
       const listResult = (await testServer.handleRequest(
-        'resources/list'
+        'resources/list',
       )) as ListResourcesResult
       expect(listResult.resources.length).toBeGreaterThan(0)
 
       // Find a resource
       const errorResource = listResult.resources.find(
-        (r: Resource) => r.uri === 'mbc://docs/errors'
+        (r: Resource) => r.uri === 'mbc://docs/errors',
       )
       expect(errorResource).toBeDefined()
 
@@ -858,13 +869,13 @@ describe('MCP SDK Integration Tests', () => {
     it('should handle complete workflow: list prompts -> get prompt', async () => {
       // List prompts
       const listResult = (await testServer.handleRequest(
-        'prompts/list'
+        'prompts/list',
       )) as ListPromptsResult
       expect(listResult.prompts.length).toBeGreaterThan(0)
 
       // Find a prompt
       const cqrsPrompt = listResult.prompts.find(
-        (p: Prompt) => p.name === 'cqrs_implementation_guide'
+        (p: Prompt) => p.name === 'cqrs_implementation_guide',
       )
       expect(cqrsPrompt).toBeDefined()
 
@@ -879,11 +890,14 @@ describe('MCP SDK Integration Tests', () => {
 
     it('should correctly format all tool results', async () => {
       const toolsResult = (await testServer.handleRequest(
-        'tools/list'
+        'tools/list',
       )) as ListToolsResult
 
       // Test a subset of tools that don't require arguments
-      const toolsWithoutRequiredArgs = ['mbc_analyze_project', 'mbc_validate_cqrs']
+      const toolsWithoutRequiredArgs = [
+        'mbc_analyze_project',
+        'mbc_validate_cqrs',
+      ]
 
       for (const toolName of toolsWithoutRequiredArgs) {
         const tool = toolsResult.tools.find((t: Tool) => t.name === toolName)

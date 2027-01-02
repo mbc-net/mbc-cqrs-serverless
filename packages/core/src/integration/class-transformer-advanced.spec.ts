@@ -151,35 +151,47 @@ describe('class-transformer Advanced Integration', () => {
   describe('Custom Transformers', () => {
     class DateTransformerDto {
       @Expose()
-      @Transform(({ value }) => {
-        if (value instanceof Date) {
-          return value.toISOString()
-        }
-        return value
-      }, { toPlainOnly: true })
-      @Transform(({ value }) => {
-        if (typeof value === 'string') {
-          return new Date(value)
-        }
-        return value
-      }, { toClassOnly: true })
+      @Transform(
+        ({ value }) => {
+          if (value instanceof Date) {
+            return value.toISOString()
+          }
+          return value
+        },
+        { toPlainOnly: true },
+      )
+      @Transform(
+        ({ value }) => {
+          if (typeof value === 'string') {
+            return new Date(value)
+          }
+          return value
+        },
+        { toClassOnly: true },
+      )
       createdAt!: Date
     }
 
     class MoneyDto {
       @Expose()
-      @Transform(({ value }) => {
-        if (typeof value === 'number') {
-          return Math.round(value * 100) // Convert to cents
-        }
-        return value
-      }, { toPlainOnly: true })
-      @Transform(({ value }) => {
-        if (typeof value === 'number') {
-          return value / 100 // Convert from cents
-        }
-        return value
-      }, { toClassOnly: true })
+      @Transform(
+        ({ value }) => {
+          if (typeof value === 'number') {
+            return Math.round(value * 100) // Convert to cents
+          }
+          return value
+        },
+        { toPlainOnly: true },
+      )
+      @Transform(
+        ({ value }) => {
+          if (typeof value === 'number') {
+            return value / 100 // Convert from cents
+          }
+          return value
+        },
+        { toClassOnly: true },
+      )
       amount!: number
     }
 
@@ -275,20 +287,26 @@ describe('class-transformer Advanced Integration', () => {
       type!: string
 
       @Expose()
-      @Transform(({ value, obj }) => {
-        const data = obj as { type: string }
-        if (data.type === 'percentage') {
-          return value * 100
-        }
-        return value
-      }, { toPlainOnly: true })
-      @Transform(({ value, obj }) => {
-        const data = obj as { type: string }
-        if (data.type === 'percentage') {
-          return value / 100
-        }
-        return value
-      }, { toClassOnly: true })
+      @Transform(
+        ({ value, obj }) => {
+          const data = obj as { type: string }
+          if (data.type === 'percentage') {
+            return value * 100
+          }
+          return value
+        },
+        { toPlainOnly: true },
+      )
+      @Transform(
+        ({ value, obj }) => {
+          const data = obj as { type: string }
+          if (data.type === 'percentage') {
+            return value / 100
+          }
+          return value
+        },
+        { toClassOnly: true },
+      )
       value!: number
     }
 
@@ -486,8 +504,16 @@ describe('class-transformer Advanced Integration', () => {
 
     it('should transform multiple instances', () => {
       const plains = [
-        { orderId: 'ORD-001', items: [{ name: 'A', price: 10 }], quantities: [1] },
-        { orderId: 'ORD-002', items: [{ name: 'B', price: 20 }], quantities: [2] },
+        {
+          orderId: 'ORD-001',
+          items: [{ name: 'A', price: 10 }],
+          quantities: [1],
+        },
+        {
+          orderId: 'ORD-002',
+          items: [{ name: 'B', price: 20 }],
+          quantities: [2],
+        },
       ]
 
       const orders = plainToInstance(Order, plains)

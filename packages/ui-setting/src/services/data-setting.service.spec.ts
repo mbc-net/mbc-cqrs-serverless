@@ -77,7 +77,7 @@ describe('DataSettingService', () => {
         expect.objectContaining({
           sk: undefined,
           limit: 100,
-        })
+        }),
       )
       expect(result).toBeInstanceOf(DataSettingDataListEntity)
     })
@@ -119,7 +119,7 @@ describe('DataSettingService', () => {
             },
           },
           limit: 100,
-        })
+        }),
       )
       expect(result).toBeInstanceOf(DataSettingDataListEntity)
     })
@@ -219,7 +219,13 @@ describe('DataSettingService', () => {
         isDeleted: false,
         attributes: {
           fields: [
-            { name: 'Field 1', physicalName: 'field1', dataType: 'string', isRequired: true, isShowedOnList: true },
+            {
+              name: 'Field 1',
+              physicalName: 'field1',
+              dataType: 'string',
+              isRequired: true,
+              isShowedOnList: true,
+            },
           ],
         },
         createdAt: new Date(),
@@ -253,7 +259,9 @@ describe('DataSettingService', () => {
       })
       commandService.publishAsync.mockResolvedValue(mockCommandResult as any)
 
-      const result = await service.create(tenantCode, createDto, { invokeContext: mockInvokeContext })
+      const result = await service.create(tenantCode, createDto, {
+        invokeContext: mockInvokeContext,
+      })
 
       expect(dataService.getItem).toHaveBeenCalledWith({
         pk: 'MASTER#TEST_TENANT',
@@ -280,7 +288,7 @@ describe('DataSettingService', () => {
         expect.objectContaining({
           source: expect.stringContaining('createDataSetting'),
           invokeContext: mockInvokeContext,
-        })
+        }),
       )
       expect(result).toBeInstanceOf(DataSettingDataEntity)
     })
@@ -313,10 +321,14 @@ describe('DataSettingService', () => {
       dataService.getItem.mockResolvedValue(existingData as any)
 
       await expect(
-        service.create(tenantCode, createDto, { invokeContext: mockInvokeContext })
+        service.create(tenantCode, createDto, {
+          invokeContext: mockInvokeContext,
+        }),
       ).rejects.toThrow(BadRequestException)
       await expect(
-        service.create(tenantCode, createDto, { invokeContext: mockInvokeContext })
+        service.create(tenantCode, createDto, {
+          invokeContext: mockInvokeContext,
+        }),
       ).rejects.toThrow('Data setting already exists')
     })
 
@@ -340,10 +352,14 @@ describe('DataSettingService', () => {
       })
 
       await expect(
-        service.create(tenantCode, createDto, { invokeContext: mockInvokeContext })
+        service.create(tenantCode, createDto, {
+          invokeContext: mockInvokeContext,
+        }),
       ).rejects.toThrow(NotFoundException)
       await expect(
-        service.create(tenantCode, createDto, { invokeContext: mockInvokeContext })
+        service.create(tenantCode, createDto, {
+          invokeContext: mockInvokeContext,
+        }),
       ).rejects.toThrow('Setting code does not exist')
     })
 
@@ -384,7 +400,13 @@ describe('DataSettingService', () => {
         isDeleted: false,
         attributes: {
           fields: [
-            { name: 'Field 1', physicalName: 'field1', dataType: 'string', isRequired: true, isShowedOnList: true },
+            {
+              name: 'Field 1',
+              physicalName: 'field1',
+              dataType: 'string',
+              isRequired: true,
+              isShowedOnList: true,
+            },
           ],
         },
         createdAt: new Date(),
@@ -418,14 +440,16 @@ describe('DataSettingService', () => {
       })
       commandService.publishAsync.mockResolvedValue(mockCommandResult as any)
 
-      const result = await service.create(tenantCode, createDto, { invokeContext: mockInvokeContext })
+      const result = await service.create(tenantCode, createDto, {
+        invokeContext: mockInvokeContext,
+      })
 
       expect(commandService.publishAsync).toHaveBeenCalledWith(
         expect.objectContaining({
           version: 2,
           isDeleted: false,
         }),
-        expect.any(Object)
+        expect.any(Object),
       )
       expect(result).toBeInstanceOf(DataSettingDataEntity)
     })
@@ -467,7 +491,13 @@ describe('DataSettingService', () => {
         isDeleted: false,
         attributes: {
           fields: [
-            { name: 'Field 1', physicalName: 'field1', dataType: 'string', isRequired: true, isShowedOnList: true },
+            {
+              name: 'Field 1',
+              physicalName: 'field1',
+              dataType: 'string',
+              isRequired: true,
+              isShowedOnList: true,
+            },
           ],
         },
         createdAt: new Date(),
@@ -492,7 +522,9 @@ describe('DataSettingService', () => {
       })
       commandService.publishAsync.mockResolvedValue(mockUpdateResult as any)
 
-      const result = await service.update(key, updateDto, { invokeContext: mockInvokeContext })
+      const result = await service.update(key, updateDto, {
+        invokeContext: mockInvokeContext,
+      })
 
       expect(dataService.getItem).toHaveBeenCalledWith(key)
       expect(commandService.publishAsync).toHaveBeenCalledWith(
@@ -511,7 +543,7 @@ describe('DataSettingService', () => {
         expect.objectContaining({
           source: expect.stringContaining('updateDataSetting'),
           invokeContext: mockInvokeContext,
-        })
+        }),
       )
       expect(result).toBeInstanceOf(DataSettingDataEntity)
     })
@@ -525,7 +557,7 @@ describe('DataSettingService', () => {
       dataService.getItem.mockResolvedValue(null as any)
 
       await expect(
-        service.update(key, updateDto, { invokeContext: mockInvokeContext })
+        service.update(key, updateDto, { invokeContext: mockInvokeContext }),
       ).rejects.toThrow(NotFoundException)
     })
 
@@ -554,7 +586,9 @@ describe('DataSettingService', () => {
       dataService.getItem.mockResolvedValue(existingData as any)
       commandService.publishAsync.mockResolvedValue(mockUpdateResult as any)
 
-      const result = await service.update(key, updateDto, { invokeContext: mockInvokeContext })
+      const result = await service.update(key, updateDto, {
+        invokeContext: mockInvokeContext,
+      })
 
       expect(commandService.publishAsync).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -562,7 +596,7 @@ describe('DataSettingService', () => {
           isDeleted: existingData.isDeleted,
           attributes: existingData.attributes,
         }),
-        expect.any(Object)
+        expect.any(Object),
       )
       expect(result).toBeInstanceOf(DataSettingDataEntity)
     })
@@ -600,10 +634,10 @@ describe('DataSettingService', () => {
       })
 
       await expect(
-        service.update(key, updateDto, { invokeContext: mockInvokeContext })
+        service.update(key, updateDto, { invokeContext: mockInvokeContext }),
       ).rejects.toThrow(NotFoundException)
       await expect(
-        service.update(key, updateDto, { invokeContext: mockInvokeContext })
+        service.update(key, updateDto, { invokeContext: mockInvokeContext }),
       ).rejects.toThrow('Setting code does not exist')
     })
   })
@@ -637,7 +671,9 @@ describe('DataSettingService', () => {
       dataService.getItem.mockResolvedValue(existingData as any)
       commandService.publishAsync.mockResolvedValue(mockDeleteResult as any)
 
-      const result = await service.delete(key, { invokeContext: mockInvokeContext })
+      const result = await service.delete(key, {
+        invokeContext: mockInvokeContext,
+      })
 
       expect(dataService.getItem).toHaveBeenCalledWith(key)
       expect(commandService.publishAsync).toHaveBeenCalledWith(
@@ -648,7 +684,7 @@ describe('DataSettingService', () => {
         expect.objectContaining({
           source: expect.stringContaining('deleteDataSetting'),
           invokeContext: mockInvokeContext,
-        })
+        }),
       )
       expect(result).toBeInstanceOf(DataSettingDataEntity)
     })
@@ -659,7 +695,7 @@ describe('DataSettingService', () => {
       dataService.getItem.mockResolvedValue(null as any)
 
       await expect(
-        service.delete(key, { invokeContext: mockInvokeContext })
+        service.delete(key, { invokeContext: mockInvokeContext }),
       ).rejects.toThrow(NotFoundException)
     })
 
@@ -685,10 +721,10 @@ describe('DataSettingService', () => {
       dataService.getItem.mockResolvedValue(deletedData as any)
 
       await expect(
-        service.delete(key, { invokeContext: mockInvokeContext })
+        service.delete(key, { invokeContext: mockInvokeContext }),
       ).rejects.toThrow(BadRequestException)
       await expect(
-        service.delete(key, { invokeContext: mockInvokeContext })
+        service.delete(key, { invokeContext: mockInvokeContext }),
       ).rejects.toThrow('This data setting is already deleted')
     })
   })

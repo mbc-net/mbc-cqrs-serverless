@@ -74,7 +74,8 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
         const page1Key = { pk: { S: 'item2' }, sk: { S: 'data2' } }
 
         // Setup both pages in a chain
-        dynamoMock.on(QueryCommand)
+        dynamoMock
+          .on(QueryCommand)
           .resolvesOnce({
             Items: [
               { pk: { S: 'item1' }, sk: { S: 'data1' } },
@@ -84,9 +85,7 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
             LastEvaluatedKey: page1Key,
           })
           .resolvesOnce({
-            Items: [
-              { pk: { S: 'item3' }, sk: { S: 'data3' } },
-            ],
+            Items: [{ pk: { S: 'item3' }, sk: { S: 'data3' } }],
             Count: 1,
             LastEvaluatedKey: undefined,
           })
@@ -149,7 +148,8 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
 
     describe('Scan pagination', () => {
       it('should handle full table scan with pagination', async () => {
-        dynamoMock.on(ScanCommand)
+        dynamoMock
+          .on(ScanCommand)
           .resolvesOnce({
             Items: Array.from({ length: 100 }, (_, i) => ({
               pk: { S: `item${i}` },
@@ -184,7 +184,9 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
               }
             }
 
-            lastKey = result.LastEvaluatedKey as Record<string, { S: string }> | undefined
+            lastKey = result.LastEvaluatedKey as
+              | Record<string, { S: string }>
+              | undefined
           } while (lastKey)
         }
 
@@ -199,42 +201,49 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
 
       it('should handle parallel scan segments', async () => {
         // Segment 0
-        dynamoMock.on(ScanCommand, {
-          Segment: 0,
-          TotalSegments: 2,
-        }).resolves({
-          Items: [{ pk: { S: 'seg0-item1' } }],
-          Count: 1,
-        })
+        dynamoMock
+          .on(ScanCommand, {
+            Segment: 0,
+            TotalSegments: 2,
+          })
+          .resolves({
+            Items: [{ pk: { S: 'seg0-item1' } }],
+            Count: 1,
+          })
 
         // Segment 1
-        dynamoMock.on(ScanCommand, {
-          Segment: 1,
-          TotalSegments: 2,
-        }).resolves({
-          Items: [{ pk: { S: 'seg1-item1' } }],
-          Count: 1,
-        })
+        dynamoMock
+          .on(ScanCommand, {
+            Segment: 1,
+            TotalSegments: 2,
+          })
+          .resolves({
+            Items: [{ pk: { S: 'seg1-item1' } }],
+            Count: 1,
+          })
 
         const client = new DynamoDBClient({})
         const totalSegments = 2
 
-        const segmentPromises = Array.from({ length: totalSegments }, (_, segment) =>
-          client.send(
-            new ScanCommand({
-              TableName: 'test-table',
-              Segment: segment,
-              TotalSegments: totalSegments,
-            }),
-          ),
+        const segmentPromises = Array.from(
+          { length: totalSegments },
+          (_, segment) =>
+            client.send(
+              new ScanCommand({
+                TableName: 'test-table',
+                Segment: segment,
+                TotalSegments: totalSegments,
+              }),
+            ),
         )
 
         const results = await Promise.all(segmentPromises)
         const allItems = results.flatMap((r) => r.Items ?? [])
 
         expect(allItems).toHaveLength(2)
-        expect(allItems.map((item) => (item as { pk: { S: string } }).pk.S))
-          .toEqual(expect.arrayContaining(['seg0-item1', 'seg1-item1']))
+        expect(
+          allItems.map((item) => (item as { pk: { S: string } }).pk.S),
+        ).toEqual(expect.arrayContaining(['seg0-item1', 'seg1-item1']))
       })
     })
   })
@@ -276,7 +285,8 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
       })
 
       it('should handle multi-page list with ContinuationToken', async () => {
-        s3Mock.on(ListObjectsV2Command)
+        s3Mock
+          .on(ListObjectsV2Command)
           .resolvesOnce({
             Contents: Array.from({ length: 1000 }, (_, i) => ({
               Key: `file${i}.txt`,
@@ -328,18 +338,18 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
       })
 
       it('should handle prefix filtering', async () => {
-        s3Mock.on(ListObjectsV2Command, {
-          Prefix: 'documents/',
-        }).resolves({
-          Contents: [
-            { Key: 'documents/doc1.pdf', Size: 1000 },
-            { Key: 'documents/doc2.pdf', Size: 2000 },
-          ],
-          CommonPrefixes: [
-            { Prefix: 'documents/subfolder/' },
-          ],
-          IsTruncated: false,
-        })
+        s3Mock
+          .on(ListObjectsV2Command, {
+            Prefix: 'documents/',
+          })
+          .resolves({
+            Contents: [
+              { Key: 'documents/doc1.pdf', Size: 1000 },
+              { Key: 'documents/doc2.pdf', Size: 2000 },
+            ],
+            CommonPrefixes: [{ Prefix: 'documents/subfolder/' }],
+            IsTruncated: false,
+          })
 
         const client = new S3Client({})
         const result = await client.send(
@@ -425,16 +435,21 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
       })
 
       it('should handle multi-page queue list with NextToken', async () => {
-        sqsMock.on(ListQueuesCommand)
+        sqsMock
+          .on(ListQueuesCommand)
           .resolvesOnce({
-            QueueUrls: Array.from({ length: 100 }, (_, i) =>
-              `https://sqs.us-east-1.amazonaws.com/123456789/queue${i}`,
+            QueueUrls: Array.from(
+              { length: 100 },
+              (_, i) =>
+                `https://sqs.us-east-1.amazonaws.com/123456789/queue${i}`,
             ),
             NextToken: 'next-page-token',
           })
           .resolvesOnce({
-            QueueUrls: Array.from({ length: 50 }, (_, i) =>
-              `https://sqs.us-east-1.amazonaws.com/123456789/queue${100 + i}`,
+            QueueUrls: Array.from(
+              { length: 50 },
+              (_, i) =>
+                `https://sqs.us-east-1.amazonaws.com/123456789/queue${100 + i}`,
             ),
             NextToken: undefined,
           })
@@ -471,14 +486,16 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
       })
 
       it('should filter by queue name prefix', async () => {
-        sqsMock.on(ListQueuesCommand, {
-          QueueNamePrefix: 'prod-',
-        }).resolves({
-          QueueUrls: [
-            'https://sqs.us-east-1.amazonaws.com/123456789/prod-queue1',
-            'https://sqs.us-east-1.amazonaws.com/123456789/prod-queue2',
-          ],
-        })
+        sqsMock
+          .on(ListQueuesCommand, {
+            QueueNamePrefix: 'prod-',
+          })
+          .resolves({
+            QueueUrls: [
+              'https://sqs.us-east-1.amazonaws.com/123456789/prod-queue1',
+              'https://sqs.us-east-1.amazonaws.com/123456789/prod-queue2',
+            ],
+          })
 
         const client = new SQSClient({})
         const result = await client.send(
@@ -488,7 +505,9 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
         )
 
         expect(result.QueueUrls).toHaveLength(2)
-        expect(result.QueueUrls?.every((url) => url.includes('prod-'))).toBe(true)
+        expect(result.QueueUrls?.every((url) => url.includes('prod-'))).toBe(
+          true,
+        )
       })
     })
   })
@@ -513,7 +532,8 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
     describe('DynamoDB table waiter pattern', () => {
       it('should wait for table to become active', async () => {
         // First call: table creating
-        dynamoMock.on(DescribeTableCommand)
+        dynamoMock
+          .on(DescribeTableCommand)
           .resolvesOnce({
             Table: {
               TableName: 'test-table',
@@ -597,7 +617,8 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
     describe('S3 object waiter pattern', () => {
       it('should wait for object to exist', async () => {
         // First call: object doesn't exist
-        s3Mock.on(HeadObjectCommand)
+        s3Mock
+          .on(HeadObjectCommand)
           .rejectsOnce({
             name: 'NotFound',
             $metadata: { httpStatusCode: 404 },
@@ -636,7 +657,12 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
           return false
         }
 
-        const exists = await waitForObjectExists('test-bucket', 'test-key', 10, 10)
+        const exists = await waitForObjectExists(
+          'test-bucket',
+          'test-key',
+          10,
+          10,
+        )
 
         expect(exists).toBe(true)
         expect(s3Mock).toHaveReceivedCommandTimes(HeadObjectCommand, 2)
@@ -676,7 +702,12 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
           return false
         }
 
-        const exists = await waitForObjectExists('test-bucket', 'test-key', 3, 10)
+        const exists = await waitForObjectExists(
+          'test-bucket',
+          'test-key',
+          3,
+          10,
+        )
 
         expect(exists).toBe(false)
         expect(s3Mock).toHaveReceivedCommandTimes(HeadObjectCommand, 3)
@@ -688,7 +719,8 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
         const sqsMock = mockClient(SQSClient)
 
         // First call: messages in queue
-        sqsMock.on(GetQueueAttributesCommand)
+        sqsMock
+          .on(GetQueueAttributesCommand)
           .resolvesOnce({
             Attributes: {
               ApproximateNumberOfMessages: '5',
@@ -740,7 +772,11 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
           return false
         }
 
-        const isEmpty = await waitForQueueEmpty('https://sqs.example.com/queue', 10, 10)
+        const isEmpty = await waitForQueueEmpty(
+          'https://sqs.example.com/queue',
+          10,
+          10,
+        )
 
         expect(isEmpty).toBe(true)
         expect(sqsMock).toHaveReceivedCommandTimes(GetQueueAttributesCommand, 2)
@@ -777,7 +813,8 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
     }
 
     it('should paginate through all items', async () => {
-      const mockFetcher = jest.fn()
+      const mockFetcher = jest
+        .fn()
         .mockResolvedValueOnce({
           items: [1, 2, 3],
           nextToken: 'token1',
@@ -812,16 +849,15 @@ describe('AWS SDK Pagination & Waiters Integration', () => {
     })
 
     it('should pass token to subsequent calls', async () => {
-      const mockFetcher = jest.fn()
-        .mockImplementation((token?: string) => {
-          if (!token) {
-            return Promise.resolve({ items: ['a'], nextToken: 'page2' })
-          }
-          if (token === 'page2') {
-            return Promise.resolve({ items: ['b'], nextToken: 'page3' })
-          }
-          return Promise.resolve({ items: ['c'], nextToken: undefined })
-        })
+      const mockFetcher = jest.fn().mockImplementation((token?: string) => {
+        if (!token) {
+          return Promise.resolve({ items: ['a'], nextToken: 'page2' })
+        }
+        if (token === 'page2') {
+          return Promise.resolve({ items: ['b'], nextToken: 'page3' })
+        }
+        return Promise.resolve({ items: ['c'], nextToken: undefined })
+      })
 
       const items: string[] = []
       for await (const item of paginate<string, string>(mockFetcher)) {

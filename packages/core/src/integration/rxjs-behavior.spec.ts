@@ -290,9 +290,7 @@ describe('RxJS Behavioral Tests', () => {
 
       it('should handle async inner observables', async () => {
         const result = await firstValueFrom(
-          of('a').pipe(
-            mergeMap((x) => from(Promise.resolve(x.toUpperCase()))),
-          ),
+          of('a').pipe(mergeMap((x) => from(Promise.resolve(x.toUpperCase())))),
         )
 
         expect(result).toBe('A')
@@ -497,7 +495,9 @@ describe('RxJS Behavioral Tests', () => {
           if (x === 2) throw new Error('Error at 2')
           return x
         }),
-        catchError((err) => throwError(() => new Error(`Caught: ${err.message}`))),
+        catchError((err) =>
+          throwError(() => new Error(`Caught: ${err.message}`)),
+        ),
       )
 
       await expect(firstValueFrom(source.pipe(toArray()))).rejects.toThrow(
@@ -628,9 +628,7 @@ describe('RxJS Behavioral Tests', () => {
       it('should transform error to different error', async () => {
         const source = throwError(() => new Error('Original')).pipe(
           catchError((error) =>
-            throwError(
-              () => new Error(`Transformed: ${error.message}`),
-            ),
+            throwError(() => new Error(`Transformed: ${error.message}`)),
           ),
         )
 
@@ -725,9 +723,7 @@ describe('RxJS Behavioral Tests', () => {
     it('should execute side effects without modifying values', async () => {
       const sideEffects: number[] = []
 
-      const source = of(1, 2, 3).pipe(
-        tap((x) => sideEffects.push(x * 10)),
-      )
+      const source = of(1, 2, 3).pipe(tap((x) => sideEffects.push(x * 10)))
 
       const result = await firstValueFrom(source.pipe(toArray()))
 

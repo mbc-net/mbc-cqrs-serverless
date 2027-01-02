@@ -25,4 +25,6 @@ try {
 
   // Write the updated JSON back to the file
   writeFileSync(jsonFilePath, JSON.stringify(jsonData, null, 2), 'utf-8')
-} catch (error) {}
+} catch {
+  // Best-effort update: leave the file untouched on failure.
+}

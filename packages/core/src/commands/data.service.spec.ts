@@ -124,14 +124,16 @@ describe('DataService', () => {
           createdAt: existingData.createdAt,
           createdBy: existingData.createdBy,
           createdIp: existingData.createdIp,
-        })
+        }),
       )
-      expect(result).toEqual(expect.objectContaining({
-        pk: 'test-pk',
-        sk: 'test-sk',
-        id: 'test-id',
-        version: 1,
-      }))
+      expect(result).toEqual(
+        expect.objectContaining({
+          pk: 'test-pk',
+          sk: 'test-sk',
+          id: 'test-id',
+          version: 1,
+        }),
+      )
     })
 
     /** Uses command metadata for new items (no existing data) */
@@ -141,12 +143,14 @@ describe('DataService', () => {
 
       const result = await service.publish(mockCommandModel)
 
-      expect(result).toEqual(expect.objectContaining({
-        pk: 'test-pk',
-        sk: 'test-sk',
-        createdAt: mockCommandModel.createdAt,
-        createdBy: mockCommandModel.createdBy,
-      }))
+      expect(result).toEqual(
+        expect.objectContaining({
+          pk: 'test-pk',
+          sk: 'test-sk',
+          createdAt: mockCommandModel.createdAt,
+          createdBy: mockCommandModel.createdBy,
+        }),
+      )
     })
 
     /** Propagates DynamoDB errors to caller */
@@ -155,7 +159,9 @@ describe('DataService', () => {
       const error = new Error('DynamoDB error')
       dynamoDbService.putItem.mockRejectedValue(error)
 
-      await expect(service.publish(mockCommandModel)).rejects.toThrow('DynamoDB error')
+      await expect(service.publish(mockCommandModel)).rejects.toThrow(
+        'DynamoDB error',
+      )
     })
   })
 
@@ -167,7 +173,7 @@ describe('DataService', () => {
     /** Successfully retrieves item with matching key */
     it('should get item from DynamoDB', async () => {
       const key: DetailKey = { pk: 'test-pk', sk: 'test-sk' }
-      
+
       dynamoDbService.getItem.mockResolvedValue(mockDataModel)
 
       const result = await service.getItem(key)
@@ -216,7 +222,7 @@ describe('DataService', () => {
         undefined,
         undefined,
         undefined,
-        undefined
+        undefined,
       )
       expect(result.lastSk).toBe('last-sk')
       expect(result.items).toHaveLength(1)
@@ -262,7 +268,7 @@ describe('DataService', () => {
         options.sk,
         undefined,
         10,
-        'desc'
+        'desc',
       )
     })
   })

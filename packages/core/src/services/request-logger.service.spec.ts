@@ -7,7 +7,7 @@ import { ConsoleLogger } from '@nestjs/common'
 import { getLogLevels, RequestLogger } from './request-logger.service'
 
 jest.mock('../helpers', () => ({
-  IS_LAMBDA_RUNNING: false
+  IS_LAMBDA_RUNNING: false,
 }))
 
 jest.mock('../context', () => ({
@@ -15,21 +15,21 @@ jest.mock('../context', () => ({
     event: {
       requestContext: {
         http: {
-          sourceIp: '127.0.0.1'
-        }
-      }
+          sourceIp: '127.0.0.1',
+        },
+      },
     },
     context: {
-      awsRequestId: 'test-request-id'
-    }
-  }))
+      awsRequestId: 'test-request-id',
+    },
+  })),
 }))
 
 jest.mock('../context/user', () => ({
   getUserContext: jest.fn(() => ({
     tenantCode: 'test-tenant',
-    userId: 'test-user'
-  }))
+    userId: 'test-user',
+  })),
 }))
 
 describe('RequestLogger.getLogLevels', () => {
@@ -78,27 +78,62 @@ describe('RequestLogger.getLogLevels', () => {
   describe('Edge Cases', () => {
     it('should handle invalid log level gracefully', () => {
       const levels = getLogLevels('invalid' as any)
-      expect(levels).toEqual(['verbose', 'debug', 'log', 'warn', 'error', 'fatal'])
+      expect(levels).toEqual([
+        'verbose',
+        'debug',
+        'log',
+        'warn',
+        'error',
+        'fatal',
+      ])
     })
 
     it('should handle null log level', () => {
       const levels = getLogLevels(null as any)
-      expect(levels).toEqual(['verbose', 'debug', 'log', 'warn', 'error', 'fatal'])
+      expect(levels).toEqual([
+        'verbose',
+        'debug',
+        'log',
+        'warn',
+        'error',
+        'fatal',
+      ])
     })
 
     it('should handle undefined log level', () => {
       const levels = getLogLevels(undefined as any)
-      expect(levels).toEqual(['verbose', 'debug', 'log', 'warn', 'error', 'fatal'])
+      expect(levels).toEqual([
+        'verbose',
+        'debug',
+        'log',
+        'warn',
+        'error',
+        'fatal',
+      ])
     })
 
     it('should handle empty string log level', () => {
       const levels = getLogLevels('' as any)
-      expect(levels).toEqual(['verbose', 'debug', 'log', 'warn', 'error', 'fatal'])
+      expect(levels).toEqual([
+        'verbose',
+        'debug',
+        'log',
+        'warn',
+        'error',
+        'fatal',
+      ])
     })
 
     it('should be case sensitive', () => {
       const levels = getLogLevels('ERROR' as any)
-      expect(levels).toEqual(['verbose', 'debug', 'log', 'warn', 'error', 'fatal'])
+      expect(levels).toEqual([
+        'verbose',
+        'debug',
+        'log',
+        'warn',
+        'error',
+        'fatal',
+      ])
     })
   })
 })
@@ -111,8 +146,10 @@ describe('RequestLogger.getLogLevels', () => {
 describe('RequestLogger', () => {
   let service: RequestLogger
   let consoleSpy: jest.SpyInstance
-  const mockExtractInvokeContext = require('../context').extractInvokeContext as jest.Mock
-  const mockGetUserContext = require('../context/user').getUserContext as jest.Mock
+  const mockExtractInvokeContext = require('../context')
+    .extractInvokeContext as jest.Mock
+  const mockGetUserContext = require('../context/user')
+    .getUserContext as jest.Mock
 
   afterAll(() => {
     // Restore original console.info
@@ -121,15 +158,15 @@ describe('RequestLogger', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks()
-    
+
     mockExtractInvokeContext.mockReturnValue({
       context: { awsRequestId: 'test-request-id' },
-      event: { requestContext: { http: { sourceIp: '127.0.0.1' } } }
+      event: { requestContext: { http: { sourceIp: '127.0.0.1' } } },
     })
-    
+
     mockGetUserContext.mockReturnValue({
       tenantCode: 'test-tenant',
-      userId: 'test-user'
+      userId: 'test-user',
     })
 
     const module: TestingModule = await Test.createTestingModule({
@@ -158,7 +195,12 @@ describe('RequestLogger', () => {
     it('should print stack trace in local environment', () => {
       const originalEnv = process.env.AWS_LAMBDA_FUNCTION_NAME
       delete process.env.AWS_LAMBDA_FUNCTION_NAME
-      const superSpy = jest.spyOn(Object.getPrototypeOf(Object.getPrototypeOf(service)), 'printStackTrace').mockImplementation()
+      const superSpy = jest
+        .spyOn(
+          Object.getPrototypeOf(Object.getPrototypeOf(service)),
+          'printStackTrace',
+        )
+        .mockImplementation()
 
       const error = new Error('Test error')
 
@@ -177,10 +219,10 @@ describe('RequestLogger', () => {
       const originalNodeEnv = process.env.NODE_ENV
       process.env.AWS_LAMBDA_FUNCTION_NAME = 'test-lambda'
       process.env.NODE_ENV = 'production'
-      
+
       const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation()
       const error = new Error('Lambda error')
-      
+
       const mockHelpers = require('../helpers')
       mockHelpers.IS_LAMBDA_RUNNING = true
 
@@ -266,7 +308,12 @@ describe('RequestLogger', () => {
     it('should print messages with context in local environment', () => {
       const originalEnv = process.env.AWS_LAMBDA_FUNCTION_NAME
       delete process.env.AWS_LAMBDA_FUNCTION_NAME
-      const superSpy = jest.spyOn(Object.getPrototypeOf(Object.getPrototypeOf(service)), 'printMessages').mockImplementation()
+      const superSpy = jest
+        .spyOn(
+          Object.getPrototypeOf(Object.getPrototypeOf(service)),
+          'printMessages',
+        )
+        .mockImplementation()
 
       const messages = ['Message 1', 'Message 2', 'Message 3']
       const context = 'TestContext'
@@ -284,16 +331,16 @@ describe('RequestLogger', () => {
     it('should print messages with context in Lambda environment', () => {
       const originalEnv = process.env.AWS_LAMBDA_FUNCTION_NAME
       const originalNodeEnv = process.env.NODE_ENV
-      
+
       const mockHelpers = require('../helpers')
       const originalIsLambda = mockHelpers.IS_LAMBDA_RUNNING
-      
+
       mockConsoleInfo.mockClear()
-      
+
       process.env.AWS_LAMBDA_FUNCTION_NAME = 'test-lambda'
       process.env.NODE_ENV = 'production'
       mockHelpers.IS_LAMBDA_RUNNING = true
-      
+
       const messages = ['Lambda Message 1', 'Lambda Message 2']
       const context = 'LambdaContext'
 
@@ -307,7 +354,7 @@ describe('RequestLogger', () => {
         ip: '127.0.0.1',
         tenantCode: 'test-tenant',
         userId: 'test-user',
-        message: 'Lambda Message 1'
+        message: 'Lambda Message 1',
       })
       expect(mockConsoleInfo).toHaveBeenCalledWith({
         context: 'LambdaContext',
@@ -315,9 +362,9 @@ describe('RequestLogger', () => {
         ip: '127.0.0.1',
         tenantCode: 'test-tenant',
         userId: 'test-user',
-        message: 'Lambda Message 2'
+        message: 'Lambda Message 2',
       })
-      
+
       mockHelpers.IS_LAMBDA_RUNNING = originalIsLambda
       if (originalEnv) {
         process.env.AWS_LAMBDA_FUNCTION_NAME = originalEnv
@@ -334,15 +381,20 @@ describe('RequestLogger', () => {
     it('should handle empty messages array', () => {
       const originalEnv = process.env.AWS_LAMBDA_FUNCTION_NAME
       const originalNodeEnv = process.env.NODE_ENV
-      
+
       const mockHelpers = require('../helpers')
       const originalIsLambda = mockHelpers.IS_LAMBDA_RUNNING
-      
+
       delete process.env.AWS_LAMBDA_FUNCTION_NAME
       process.env.NODE_ENV = 'Local'
       mockHelpers.IS_LAMBDA_RUNNING = false
-      
-      const superSpy = jest.spyOn(Object.getPrototypeOf(Object.getPrototypeOf(service)), 'printMessages').mockImplementation()
+
+      const superSpy = jest
+        .spyOn(
+          Object.getPrototypeOf(Object.getPrototypeOf(service)),
+          'printMessages',
+        )
+        .mockImplementation()
       const newService = new RequestLogger()
 
       const messages: string[] = []
@@ -367,15 +419,20 @@ describe('RequestLogger', () => {
     it('should handle single message', () => {
       const originalEnv = process.env.AWS_LAMBDA_FUNCTION_NAME
       const originalNodeEnv = process.env.NODE_ENV
-      
+
       const mockHelpers = require('../helpers')
       const originalIsLambda = mockHelpers.IS_LAMBDA_RUNNING
-      
+
       delete process.env.AWS_LAMBDA_FUNCTION_NAME
       process.env.NODE_ENV = 'Local'
       mockHelpers.IS_LAMBDA_RUNNING = false
-      
-      const superSpy = jest.spyOn(Object.getPrototypeOf(Object.getPrototypeOf(service)), 'printMessages').mockImplementation()
+
+      const superSpy = jest
+        .spyOn(
+          Object.getPrototypeOf(Object.getPrototypeOf(service)),
+          'printMessages',
+        )
+        .mockImplementation()
       const newService = new RequestLogger()
 
       const messages = ['Single message']
@@ -400,18 +457,27 @@ describe('RequestLogger', () => {
     it('should handle messages with special characters', () => {
       const originalEnv = process.env.AWS_LAMBDA_FUNCTION_NAME
       const originalNodeEnv = process.env.NODE_ENV
-      
+
       const mockHelpers = require('../helpers')
       const originalIsLambda = mockHelpers.IS_LAMBDA_RUNNING
-      
+
       delete process.env.AWS_LAMBDA_FUNCTION_NAME
       process.env.NODE_ENV = 'Local'
       mockHelpers.IS_LAMBDA_RUNNING = false
-      
-      const superSpy = jest.spyOn(Object.getPrototypeOf(Object.getPrototypeOf(service)), 'printMessages').mockImplementation()
+
+      const superSpy = jest
+        .spyOn(
+          Object.getPrototypeOf(Object.getPrototypeOf(service)),
+          'printMessages',
+        )
+        .mockImplementation()
       const newService = new RequestLogger()
 
-      const messages = ['Message with 🚀 unicode', 'Message with "quotes"', 'Message with \n newlines']
+      const messages = [
+        'Message with 🚀 unicode',
+        'Message with "quotes"',
+        'Message with \n newlines',
+      ]
       const context = 'SpecialContext'
 
       newService['printMessages'](messages, context, 'log')
@@ -446,7 +512,7 @@ describe('RequestLogger', () => {
         functionVersion: '1.0',
         awsRequestId: 'test-request-id',
         memoryLimitInMB: '128',
-        getRemainingTimeInMillis: () => 30000
+        getRemainingTimeInMillis: () => 30000,
       }
 
       const result = service['getLambdaContextMessage']('test-context')
@@ -469,7 +535,7 @@ describe('RequestLogger', () => {
       const mockContext = {
         functionName: 'test-function',
         functionVersion: '1.0',
-        awsRequestId: 'test-request-id'
+        awsRequestId: 'test-request-id',
       }
 
       const result = service['getLambdaContextMessage']('test-context')
@@ -488,7 +554,7 @@ describe('RequestLogger', () => {
       process.env.AWS_LAMBDA_FUNCTION_NAME = 'test-lambda'
 
       const mockContext = {
-        functionName: 'test-function'
+        functionName: 'test-function',
       }
 
       const result = service['getLambdaContextMessage']('test-context')
@@ -558,15 +624,20 @@ describe('RequestLogger', () => {
     it('should not filter other contexts', () => {
       const originalEnv = process.env.AWS_LAMBDA_FUNCTION_NAME
       const originalNodeEnv = process.env.NODE_ENV
-      
+
       const mockHelpers = require('../helpers')
       const originalIsLambda = mockHelpers.IS_LAMBDA_RUNNING
-      
+
       delete process.env.AWS_LAMBDA_FUNCTION_NAME
       process.env.NODE_ENV = 'Local'
       mockHelpers.IS_LAMBDA_RUNNING = false
-      
-      const superSpy = jest.spyOn(Object.getPrototypeOf(Object.getPrototypeOf(service)), 'printMessages').mockImplementation()
+
+      const superSpy = jest
+        .spyOn(
+          Object.getPrototypeOf(Object.getPrototypeOf(service)),
+          'printMessages',
+        )
+        .mockImplementation()
       const newService = new RequestLogger()
 
       const messages = ['Regular message']
@@ -591,15 +662,20 @@ describe('RequestLogger', () => {
     it('should handle case-sensitive filtering', () => {
       const originalEnv = process.env.AWS_LAMBDA_FUNCTION_NAME
       const originalNodeEnv = process.env.NODE_ENV
-      
+
       const mockHelpers = require('../helpers')
       const originalIsLambda = mockHelpers.IS_LAMBDA_RUNNING
-      
+
       delete process.env.AWS_LAMBDA_FUNCTION_NAME
       process.env.NODE_ENV = 'Local'
       mockHelpers.IS_LAMBDA_RUNNING = false
-      
-      const superSpy = jest.spyOn(Object.getPrototypeOf(Object.getPrototypeOf(service)), 'printMessages').mockImplementation()
+
+      const superSpy = jest
+        .spyOn(
+          Object.getPrototypeOf(Object.getPrototypeOf(service)),
+          'printMessages',
+        )
+        .mockImplementation()
       const newService = new RequestLogger()
 
       const messages = ['Case test']
@@ -633,8 +709,13 @@ describe('RequestLogger', () => {
       const originalNodeEnv = process.env.NODE_ENV
       delete process.env.AWS_LAMBDA_FUNCTION_NAME
       process.env.NODE_ENV = 'Local'
-      
-      const superSpy = jest.spyOn(Object.getPrototypeOf(Object.getPrototypeOf(service)), 'printStackTrace').mockImplementation()
+
+      const superSpy = jest
+        .spyOn(
+          Object.getPrototypeOf(Object.getPrototypeOf(service)),
+          'printStackTrace',
+        )
+        .mockImplementation()
       const error = new Error('Local error')
 
       const mockHelpers = require('../helpers')
@@ -663,7 +744,7 @@ describe('RequestLogger', () => {
       const originalNodeEnv = process.env.NODE_ENV
       process.env.AWS_LAMBDA_FUNCTION_NAME = 'test-lambda-function'
       process.env.NODE_ENV = 'production'
-      
+
       const consoleSpy = jest.spyOn(console, 'error').mockImplementation()
       const error = new Error('Lambda error')
 
@@ -692,37 +773,47 @@ describe('RequestLogger', () => {
     it('should handle environment variable changes during execution', () => {
       const originalNodeEnv = process.env.NODE_ENV
       const originalEnv = process.env.AWS_LAMBDA_FUNCTION_NAME
-      
+
       const mockHelpers = require('../helpers')
       const originalIsLambda = mockHelpers.IS_LAMBDA_RUNNING
-      
+
       mockConsoleInfo.mockClear()
-      
-      const superSpy = jest.spyOn(Object.getPrototypeOf(Object.getPrototypeOf(service)), 'printMessages').mockImplementation()
-      
+
+      const superSpy = jest
+        .spyOn(
+          Object.getPrototypeOf(Object.getPrototypeOf(service)),
+          'printMessages',
+        )
+        .mockImplementation()
+
       mockHelpers.IS_LAMBDA_RUNNING = true
       process.env.NODE_ENV = 'production'
       process.env.AWS_LAMBDA_FUNCTION_NAME = 'test-lambda'
-      
+
       const lambdaService = new RequestLogger()
       lambdaService['printMessages'](['Lambda message'], 'LambdaContext', 'log')
-      
+
       mockHelpers.IS_LAMBDA_RUNNING = false
       process.env.NODE_ENV = 'Local'
       delete process.env.AWS_LAMBDA_FUNCTION_NAME
-      
+
       const localService = new RequestLogger()
       localService['printMessages'](['Local message'], 'LocalContext', 'log')
-      
+
       expect(mockConsoleInfo).toHaveBeenCalledWith({
         context: 'LambdaContext',
         requestId: 'test-request-id',
         ip: '127.0.0.1',
         tenantCode: 'test-tenant',
         userId: 'test-user',
-        message: 'Lambda message'
+        message: 'Lambda message',
       })
-      expect(superSpy).toHaveBeenCalledWith(['Local message'], 'LocalContext', 'log', undefined)
+      expect(superSpy).toHaveBeenCalledWith(
+        ['Local message'],
+        'LocalContext',
+        'log',
+        undefined,
+      )
 
       superSpy.mockRestore()
       mockHelpers.IS_LAMBDA_RUNNING = originalIsLambda

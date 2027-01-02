@@ -201,7 +201,11 @@ describe('AWS SESv2 Client Behavioral Tests', () => {
       const input: SendEmailCommandInput = {
         FromEmailAddress: 'sender@example.com',
         Destination: {
-          ToAddresses: ['one@example.com', 'two@example.com', 'three@example.com'],
+          ToAddresses: [
+            'one@example.com',
+            'two@example.com',
+            'three@example.com',
+          ],
         },
         Content: {
           Simple: {
@@ -447,9 +451,9 @@ describe('AWS SESv2 Client Behavioral Tests', () => {
       }
 
       const command = new SendEmailCommand(input)
-      expect(command.input.Content?.Template?.TemplateContent?.Subject).toContain(
-        '{{name}}',
-      )
+      expect(
+        command.input.Content?.Template?.TemplateContent?.Subject,
+      ).toContain('{{name}}')
     })
 
     it('should accept template with named template ARN', () => {

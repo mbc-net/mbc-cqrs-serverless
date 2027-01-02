@@ -40,7 +40,8 @@ describe('AWS SQS Client Commands', () => {
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           MessageBody: JSON.stringify({ action: 'TEST', data: 'value' }),
         }
 
@@ -49,7 +50,8 @@ describe('AWS SQS Client Commands', () => {
 
         // Assert
         expect(sqsMock).toHaveReceivedCommandWith(SendMessageCommand, {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           MessageBody: JSON.stringify({ action: 'TEST', data: 'value' }),
         })
       })
@@ -61,7 +63,8 @@ describe('AWS SQS Client Commands', () => {
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           MessageBody: 'Delayed message',
           DelaySeconds: 60, // 1 minute delay
         }
@@ -83,7 +86,8 @@ describe('AWS SQS Client Commands', () => {
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           MessageBody: JSON.stringify({ action: 'CREATE' }),
           MessageAttributes: {
             action: {
@@ -129,12 +133,14 @@ describe('AWS SQS Client Commands', () => {
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           MessageBody: 'Message with system attributes',
           MessageSystemAttributes: {
             AWSTraceHeader: {
               DataType: 'String',
-              StringValue: 'Root=1-5f4a0a0a-0000000000000000;Parent=0000000000000000;Sampled=1',
+              StringValue:
+                'Root=1-5f4a0a0a-0000000000000000;Parent=0000000000000000;Sampled=1',
             },
           },
         }
@@ -160,7 +166,8 @@ describe('AWS SQS Client Commands', () => {
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue.fifo',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue.fifo',
           MessageBody: 'FIFO message',
           MessageGroupId: 'group-1',
           MessageDeduplicationId: 'dedup-123',
@@ -189,7 +196,8 @@ describe('AWS SQS Client Commands', () => {
         // Act
         const result = await client.send(
           new SendMessageCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
             MessageBody: 'Test message',
           }),
         )
@@ -210,7 +218,8 @@ describe('AWS SQS Client Commands', () => {
         // Act
         const result = await client.send(
           new SendMessageCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue.fifo',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue.fifo',
             MessageBody: 'FIFO message',
             MessageGroupId: 'group-1',
           }),
@@ -232,7 +241,8 @@ describe('AWS SQS Client Commands', () => {
         // Act
         const result = await client.send(
           new SendMessageCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
             MessageBody: 'Message with attributes',
             MessageAttributes: {
               attr1: { DataType: 'String', StringValue: 'value1' },
@@ -256,7 +266,8 @@ describe('AWS SQS Client Commands', () => {
         await expect(
           client.send(
             new SendMessageCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
               MessageBody: '\x00invalid', // null byte
             }),
           ),
@@ -273,7 +284,8 @@ describe('AWS SQS Client Commands', () => {
         await expect(
           client.send(
             new SendMessageCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/non-existent-queue',
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/non-existent-queue',
               MessageBody: 'Test message',
             }),
           ),
@@ -290,7 +302,8 @@ describe('AWS SQS Client Commands', () => {
         await expect(
           client.send(
             new SendMessageCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue.fifo',
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue.fifo',
               MessageBody: 'FIFO without group ID',
             }),
           ),
@@ -311,7 +324,8 @@ describe('AWS SQS Client Commands', () => {
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
         }
 
         // Act
@@ -319,7 +333,8 @@ describe('AWS SQS Client Commands', () => {
 
         // Assert
         expect(sqsMock).toHaveReceivedCommandWith(ReceiveMessageCommand, {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
         })
       })
 
@@ -330,7 +345,8 @@ describe('AWS SQS Client Commands', () => {
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           MaxNumberOfMessages: 10, // Max allowed
         }
 
@@ -350,7 +366,8 @@ describe('AWS SQS Client Commands', () => {
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           WaitTimeSeconds: 20, // Max allowed
         }
 
@@ -370,7 +387,8 @@ describe('AWS SQS Client Commands', () => {
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           VisibilityTimeout: 300, // 5 minutes
         }
 
@@ -390,7 +408,8 @@ describe('AWS SQS Client Commands', () => {
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           MessageAttributeNames: ['All'], // or specific attribute names
         }
 
@@ -410,7 +429,8 @@ describe('AWS SQS Client Commands', () => {
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           AttributeNames: [QueueAttributeName.All], // System attributes like SentTimestamp, ApproximateReceiveCount
         }
 
@@ -430,7 +450,8 @@ describe('AWS SQS Client Commands', () => {
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue.fifo',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue.fifo',
           ReceiveRequestAttemptId: 'attempt-123',
         }
 
@@ -468,7 +489,8 @@ describe('AWS SQS Client Commands', () => {
         // Act
         const result = await client.send(
           new ReceiveMessageCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
             MaxNumberOfMessages: 10,
           }),
         )
@@ -477,7 +499,9 @@ describe('AWS SQS Client Commands', () => {
         expect(result.Messages).toHaveLength(2)
         expect(result.Messages![0].MessageId).toBe('msg-id-1')
         expect(result.Messages![0].ReceiptHandle).toBe('receipt-handle-1')
-        expect(result.Messages![0].Body).toBe(JSON.stringify({ action: 'CREATE', id: 1 }))
+        expect(result.Messages![0].Body).toBe(
+          JSON.stringify({ action: 'CREATE', id: 1 }),
+        )
         expect(result.Messages![1].MessageId).toBe('msg-id-2')
       })
 
@@ -490,7 +514,8 @@ describe('AWS SQS Client Commands', () => {
         // Act
         const result = await client.send(
           new ReceiveMessageCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           }),
         )
 
@@ -523,15 +548,20 @@ describe('AWS SQS Client Commands', () => {
         // Act
         const result = await client.send(
           new ReceiveMessageCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
             MessageAttributeNames: ['All'],
           }),
         )
 
         // Assert
         expect(result.Messages![0].MessageAttributes).toBeDefined()
-        expect(result.Messages![0].MessageAttributes!.action.StringValue).toBe('CREATE')
-        expect(result.Messages![0].MessageAttributes!.priority.StringValue).toBe('1')
+        expect(result.Messages![0].MessageAttributes!.action.StringValue).toBe(
+          'CREATE',
+        )
+        expect(
+          result.Messages![0].MessageAttributes!.priority.StringValue,
+        ).toBe('1')
       })
 
       it('should return Messages with system Attributes', async () => {
@@ -555,15 +585,20 @@ describe('AWS SQS Client Commands', () => {
         // Act
         const result = await client.send(
           new ReceiveMessageCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
             AttributeNames: ['All'],
           }),
         )
 
         // Assert
         expect(result.Messages![0].Attributes).toBeDefined()
-        expect(result.Messages![0].Attributes!.SentTimestamp).toBe('1609459200000')
-        expect(result.Messages![0].Attributes!.ApproximateReceiveCount).toBe('1')
+        expect(result.Messages![0].Attributes!.SentTimestamp).toBe(
+          '1609459200000',
+        )
+        expect(result.Messages![0].Attributes!.ApproximateReceiveCount).toBe(
+          '1',
+        )
       })
 
       it('should return Messages with SequenceNumber for FIFO', async () => {
@@ -586,13 +621,16 @@ describe('AWS SQS Client Commands', () => {
         // Act
         const result = await client.send(
           new ReceiveMessageCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue.fifo',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue.fifo',
             AttributeNames: ['All'],
           }),
         )
 
         // Assert
-        expect(result.Messages![0].Attributes!.SequenceNumber).toBe('10000000000000000001')
+        expect(result.Messages![0].Attributes!.SequenceNumber).toBe(
+          '10000000000000000001',
+        )
         expect(result.Messages![0].Attributes!.MessageGroupId).toBe('group-1')
       })
     })
@@ -608,7 +646,8 @@ describe('AWS SQS Client Commands', () => {
         await expect(
           client.send(
             new ReceiveMessageCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/non-existent-queue',
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/non-existent-queue',
             }),
           ),
         ).rejects.toThrow('The specified queue does not exist')
@@ -616,7 +655,9 @@ describe('AWS SQS Client Commands', () => {
 
       it('should throw OverLimit when MaxNumberOfMessages > 10', async () => {
         // Arrange
-        const error = new Error('Value for parameter MaxNumberOfMessages is invalid')
+        const error = new Error(
+          'Value for parameter MaxNumberOfMessages is invalid',
+        )
         error.name = 'OverLimit'
         sqsMock.on(ReceiveMessageCommand).rejects(error)
 
@@ -624,7 +665,8 @@ describe('AWS SQS Client Commands', () => {
         await expect(
           client.send(
             new ReceiveMessageCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
               MaxNumberOfMessages: 11,
             }),
           ),
@@ -643,8 +685,10 @@ describe('AWS SQS Client Commands', () => {
         sqsMock.on(DeleteMessageCommand).resolves({})
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
-          ReceiptHandle: 'AQEBwJnKyrHigUMZj6rYigCgxlaS3SLy0a...receipt-handle-token',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          ReceiptHandle:
+            'AQEBwJnKyrHigUMZj6rYigCgxlaS3SLy0a...receipt-handle-token',
         }
 
         // Act
@@ -652,8 +696,10 @@ describe('AWS SQS Client Commands', () => {
 
         // Assert
         expect(sqsMock).toHaveReceivedCommandWith(DeleteMessageCommand, {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
-          ReceiptHandle: 'AQEBwJnKyrHigUMZj6rYigCgxlaS3SLy0a...receipt-handle-token',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          ReceiptHandle:
+            'AQEBwJnKyrHigUMZj6rYigCgxlaS3SLy0a...receipt-handle-token',
         })
       })
     })
@@ -668,7 +714,8 @@ describe('AWS SQS Client Commands', () => {
         // Act
         const result = await client.send(
           new DeleteMessageCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
             ReceiptHandle: 'valid-receipt-handle',
           }),
         )
@@ -686,7 +733,8 @@ describe('AWS SQS Client Commands', () => {
         // Act
         const result = await client.send(
           new DeleteMessageCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
             ReceiptHandle: 'already-deleted-receipt-handle',
           }),
         )
@@ -707,7 +755,8 @@ describe('AWS SQS Client Commands', () => {
         await expect(
           client.send(
             new DeleteMessageCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
               ReceiptHandle: 'invalid-receipt-handle',
             }),
           ),
@@ -724,7 +773,8 @@ describe('AWS SQS Client Commands', () => {
         await expect(
           client.send(
             new DeleteMessageCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/non-existent-queue',
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/non-existent-queue',
               ReceiptHandle: 'some-receipt-handle',
             }),
           ),
@@ -742,19 +792,41 @@ describe('AWS SQS Client Commands', () => {
         // Arrange
         sqsMock.on(SendMessageBatchCommand).resolves({
           Successful: [
-            { Id: 'msg-1', MessageId: 'message-id-1', MD5OfMessageBody: 'md5-1' },
-            { Id: 'msg-2', MessageId: 'message-id-2', MD5OfMessageBody: 'md5-2' },
-            { Id: 'msg-3', MessageId: 'message-id-3', MD5OfMessageBody: 'md5-3' },
+            {
+              Id: 'msg-1',
+              MessageId: 'message-id-1',
+              MD5OfMessageBody: 'md5-1',
+            },
+            {
+              Id: 'msg-2',
+              MessageId: 'message-id-2',
+              MD5OfMessageBody: 'md5-2',
+            },
+            {
+              Id: 'msg-3',
+              MessageId: 'message-id-3',
+              MD5OfMessageBody: 'md5-3',
+            },
           ],
           Failed: [],
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           Entries: [
-            { Id: 'msg-1', MessageBody: JSON.stringify({ id: 1, action: 'create' }) },
-            { Id: 'msg-2', MessageBody: JSON.stringify({ id: 2, action: 'update' }) },
-            { Id: 'msg-3', MessageBody: JSON.stringify({ id: 3, action: 'delete' }) },
+            {
+              Id: 'msg-1',
+              MessageBody: JSON.stringify({ id: 1, action: 'create' }),
+            },
+            {
+              Id: 'msg-2',
+              MessageBody: JSON.stringify({ id: 2, action: 'update' }),
+            },
+            {
+              Id: 'msg-3',
+              MessageBody: JSON.stringify({ id: 3, action: 'delete' }),
+            },
           ],
         }
 
@@ -763,7 +835,8 @@ describe('AWS SQS Client Commands', () => {
 
         // Assert
         expect(sqsMock).toHaveReceivedCommandWith(SendMessageBatchCommand, {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           Entries: expect.arrayContaining([
             expect.objectContaining({ Id: 'msg-1' }),
             expect.objectContaining({ Id: 'msg-2' }),
@@ -776,17 +849,30 @@ describe('AWS SQS Client Commands', () => {
         // Arrange
         sqsMock.on(SendMessageBatchCommand).resolves({
           Successful: [
-            { Id: 'immediate', MessageId: 'msg-id-1', MD5OfMessageBody: 'md5-1' },
+            {
+              Id: 'immediate',
+              MessageId: 'msg-id-1',
+              MD5OfMessageBody: 'md5-1',
+            },
             { Id: 'delayed', MessageId: 'msg-id-2', MD5OfMessageBody: 'md5-2' },
           ],
           Failed: [],
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           Entries: [
-            { Id: 'immediate', MessageBody: 'Immediate message', DelaySeconds: 0 },
-            { Id: 'delayed', MessageBody: 'Delayed message', DelaySeconds: 300 },
+            {
+              Id: 'immediate',
+              MessageBody: 'Immediate message',
+              DelaySeconds: 0,
+            },
+            {
+              Id: 'delayed',
+              MessageBody: 'Delayed message',
+              DelaySeconds: 300,
+            },
           ],
         }
 
@@ -805,12 +891,19 @@ describe('AWS SQS Client Commands', () => {
       it('should send SendMessageBatchCommand with MessageAttributes per message', async () => {
         // Arrange
         sqsMock.on(SendMessageBatchCommand).resolves({
-          Successful: [{ Id: 'attr-msg', MessageId: 'attr-msg-id', MD5OfMessageBody: 'md5' }],
+          Successful: [
+            {
+              Id: 'attr-msg',
+              MessageId: 'attr-msg-id',
+              MD5OfMessageBody: 'md5',
+            },
+          ],
           Failed: [],
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           Entries: [
             {
               Id: 'attr-msg',
@@ -847,14 +940,25 @@ describe('AWS SQS Client Commands', () => {
         // Arrange
         sqsMock.on(SendMessageBatchCommand).resolves({
           Successful: [
-            { Id: 'fifo-1', MessageId: 'fifo-msg-1', SequenceNumber: '1', MD5OfMessageBody: 'md5' },
-            { Id: 'fifo-2', MessageId: 'fifo-msg-2', SequenceNumber: '2', MD5OfMessageBody: 'md5' },
+            {
+              Id: 'fifo-1',
+              MessageId: 'fifo-msg-1',
+              SequenceNumber: '1',
+              MD5OfMessageBody: 'md5',
+            },
+            {
+              Id: 'fifo-2',
+              MessageId: 'fifo-msg-2',
+              SequenceNumber: '2',
+              MD5OfMessageBody: 'md5',
+            },
           ],
           Failed: [],
         })
 
         const params = {
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue.fifo',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue.fifo',
           Entries: [
             {
               Id: 'fifo-1',
@@ -891,8 +995,16 @@ describe('AWS SQS Client Commands', () => {
         // Arrange
         sqsMock.on(SendMessageBatchCommand).resolves({
           Successful: [
-            { Id: 'msg-1', MessageId: 'message-id-1', MD5OfMessageBody: 'md5-1' },
-            { Id: 'msg-2', MessageId: 'message-id-2', MD5OfMessageBody: 'md5-2' },
+            {
+              Id: 'msg-1',
+              MessageId: 'message-id-1',
+              MD5OfMessageBody: 'md5-1',
+            },
+            {
+              Id: 'msg-2',
+              MessageId: 'message-id-2',
+              MD5OfMessageBody: 'md5-2',
+            },
           ],
           Failed: [],
         })
@@ -900,7 +1012,8 @@ describe('AWS SQS Client Commands', () => {
         // Act
         const result = await client.send(
           new SendMessageBatchCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
             Entries: [
               { Id: 'msg-1', MessageBody: 'Message 1' },
               { Id: 'msg-2', MessageBody: 'Message 2' },
@@ -920,7 +1033,9 @@ describe('AWS SQS Client Commands', () => {
       it('should return Failed array with error details', async () => {
         // Arrange
         sqsMock.on(SendMessageBatchCommand).resolves({
-          Successful: [{ Id: 'msg-1', MessageId: 'message-id-1', MD5OfMessageBody: 'md5' }],
+          Successful: [
+            { Id: 'msg-1', MessageId: 'message-id-1', MD5OfMessageBody: 'md5' },
+          ],
           Failed: [
             {
               Id: 'msg-2',
@@ -934,7 +1049,8 @@ describe('AWS SQS Client Commands', () => {
         // Act
         const result = await client.send(
           new SendMessageBatchCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
             Entries: [
               { Id: 'msg-1', MessageBody: 'Valid message' },
               { Id: 'msg-2', MessageBody: '\x00invalid' },
@@ -954,8 +1070,18 @@ describe('AWS SQS Client Commands', () => {
         // Arrange
         sqsMock.on(SendMessageBatchCommand).resolves({
           Successful: [
-            { Id: 'fifo-1', MessageId: 'fifo-id-1', SequenceNumber: '10000000000000000001', MD5OfMessageBody: 'md5' },
-            { Id: 'fifo-2', MessageId: 'fifo-id-2', SequenceNumber: '10000000000000000002', MD5OfMessageBody: 'md5' },
+            {
+              Id: 'fifo-1',
+              MessageId: 'fifo-id-1',
+              SequenceNumber: '10000000000000000001',
+              MD5OfMessageBody: 'md5',
+            },
+            {
+              Id: 'fifo-2',
+              MessageId: 'fifo-id-2',
+              SequenceNumber: '10000000000000000002',
+              MD5OfMessageBody: 'md5',
+            },
           ],
           Failed: [],
         })
@@ -963,7 +1089,8 @@ describe('AWS SQS Client Commands', () => {
         // Act
         const result = await client.send(
           new SendMessageBatchCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue.fifo',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue.fifo',
             Entries: [
               { Id: 'fifo-1', MessageBody: 'FIFO 1', MessageGroupId: 'g1' },
               { Id: 'fifo-2', MessageBody: 'FIFO 2', MessageGroupId: 'g1' },
@@ -972,8 +1099,12 @@ describe('AWS SQS Client Commands', () => {
         )
 
         // Assert
-        expect(result.Successful![0].SequenceNumber).toBe('10000000000000000001')
-        expect(result.Successful![1].SequenceNumber).toBe('10000000000000000002')
+        expect(result.Successful![0].SequenceNumber).toBe(
+          '10000000000000000001',
+        )
+        expect(result.Successful![1].SequenceNumber).toBe(
+          '10000000000000000002',
+        )
       })
 
       it('should return MD5OfMessageAttributes when provided', async () => {
@@ -993,7 +1124,8 @@ describe('AWS SQS Client Commands', () => {
         // Act
         const result = await client.send(
           new SendMessageBatchCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
             Entries: [
               {
                 Id: 'attr-msg',
@@ -1022,7 +1154,8 @@ describe('AWS SQS Client Commands', () => {
         await expect(
           client.send(
             new SendMessageBatchCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
               Entries: [
                 { Id: 'duplicate-id', MessageBody: 'Message 1' },
                 { Id: 'duplicate-id', MessageBody: 'Message 2' },
@@ -1042,7 +1175,8 @@ describe('AWS SQS Client Commands', () => {
         await expect(
           client.send(
             new SendMessageBatchCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
               Entries: Array.from({ length: 11 }, (_, i) => ({
                 Id: `msg-${i}`,
                 MessageBody: `Message ${i}`,
@@ -1054,7 +1188,9 @@ describe('AWS SQS Client Commands', () => {
 
       it('should throw EmptyBatchRequest for empty entries', async () => {
         // Arrange
-        const error = new Error('The batch request does not contain any entries')
+        const error = new Error(
+          'The batch request does not contain any entries',
+        )
         error.name = 'EmptyBatchRequest'
         sqsMock.on(SendMessageBatchCommand).rejects(error)
 
@@ -1062,7 +1198,8 @@ describe('AWS SQS Client Commands', () => {
         await expect(
           client.send(
             new SendMessageBatchCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
               Entries: [],
             }),
           ),
@@ -1071,7 +1208,9 @@ describe('AWS SQS Client Commands', () => {
 
       it('should throw BatchRequestTooLong when total size exceeds limit', async () => {
         // Arrange
-        const error = new Error('Batch requests cannot be longer than 262144 bytes')
+        const error = new Error(
+          'Batch requests cannot be longer than 262144 bytes',
+        )
         error.name = 'BatchRequestTooLong'
         sqsMock.on(SendMessageBatchCommand).rejects(error)
 
@@ -1079,10 +1218,9 @@ describe('AWS SQS Client Commands', () => {
         await expect(
           client.send(
             new SendMessageBatchCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
-              Entries: [
-                { Id: 'large-msg', MessageBody: 'x'.repeat(262144) },
-              ],
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+              Entries: [{ Id: 'large-msg', MessageBody: 'x'.repeat(262144) }],
             }),
           ),
         ).rejects.toThrow('Batch requests cannot be longer than 262144 bytes')
@@ -1104,7 +1242,8 @@ describe('AWS SQS Client Commands', () => {
       const promises = Array.from({ length: 10 }, (_, i) =>
         client.send(
           new SendMessageCommand({
-            QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+            QueueUrl:
+              'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
             MessageBody: `Concurrent message ${i}`,
           }),
         ),
@@ -1132,7 +1271,8 @@ describe('AWS SQS Client Commands', () => {
       // Act
       const result = await client.send(
         new SendMessageCommand({
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           MessageBody: largeMessage,
         }),
       )
@@ -1156,7 +1296,8 @@ describe('AWS SQS Client Commands', () => {
       // Act
       const result = await client.send(
         new SendMessageCommand({
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           MessageBody: specialMessage,
         }),
       )
@@ -1170,7 +1311,8 @@ describe('AWS SQS Client Commands', () => {
 
     it('should handle receive with varying message counts', async () => {
       // Chain resolvesOnce calls for sequential responses
-      sqsMock.on(ReceiveMessageCommand)
+      sqsMock
+        .on(ReceiveMessageCommand)
         // First call returns 3 messages
         .resolvesOnce({
           Messages: [
@@ -1181,7 +1323,9 @@ describe('AWS SQS Client Commands', () => {
         })
         // Second call returns 1 message
         .resolvesOnce({
-          Messages: [{ MessageId: 'msg-4', ReceiptHandle: 'rh-4', Body: 'Message 4' }],
+          Messages: [
+            { MessageId: 'msg-4', ReceiptHandle: 'rh-4', Body: 'Message 4' },
+          ],
         })
         // Third call returns no messages
         .resolves({
@@ -1191,19 +1335,22 @@ describe('AWS SQS Client Commands', () => {
       // Act
       const result1 = await client.send(
         new ReceiveMessageCommand({
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           MaxNumberOfMessages: 10,
         }),
       )
       const result2 = await client.send(
         new ReceiveMessageCommand({
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           MaxNumberOfMessages: 10,
         }),
       )
       const result3 = await client.send(
         new ReceiveMessageCommand({
-          QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
+          QueueUrl:
+            'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test-queue',
           MaxNumberOfMessages: 10,
         }),
       )

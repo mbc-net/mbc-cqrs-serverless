@@ -431,10 +431,7 @@ describe('Task State Machine Behavior', () => {
       TaskStatusEnum.FINISHED,
     ]
 
-    const terminalStatuses = [
-      TaskStatusEnum.COMPLETED,
-      TaskStatusEnum.FAILED,
-    ]
+    const terminalStatuses = [TaskStatusEnum.COMPLETED, TaskStatusEnum.FAILED]
 
     const errorStatuses = [TaskStatusEnum.ERRORED]
 

@@ -46,7 +46,7 @@ describe('node-fetch Module Exports', () => {
   it('should support Headers iteration', () => {
     const headers = new Headers({
       'Content-Type': 'application/json',
-      'Accept': 'text/plain',
+      Accept: 'text/plain',
     })
 
     const keys: string[] = []
@@ -224,7 +224,9 @@ describeOrSkip('node-fetch Network Behavioral Tests', () => {
     })
 
     it('should read response headers', async () => {
-      const response = await fetch(`${TEST_URL}/response-headers?X-Test=test-value`)
+      const response = await fetch(
+        `${TEST_URL}/response-headers?X-Test=test-value`,
+      )
 
       expect(response.headers.get('X-Test')).toBe('test-value')
     })

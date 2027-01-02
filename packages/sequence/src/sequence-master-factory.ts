@@ -26,7 +26,7 @@ export class SequenceMasterDataProvider implements IMasterDataProvider {
         return this.defaultValue
       }
       return item.attributes
-    } catch (error) {
+    } catch {
       return this.defaultValue
     }
   }

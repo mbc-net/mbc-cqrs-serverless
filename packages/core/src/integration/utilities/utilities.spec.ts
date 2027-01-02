@@ -226,7 +226,9 @@ describe('Integration Test Utilities', () => {
 
     describe('isRetriableAWSError', () => {
       it('should return true for throttling errors', () => {
-        const error = createDynamoDBError('ProvisionedThroughputExceededException')
+        const error = createDynamoDBError(
+          'ProvisionedThroughputExceededException',
+        )
         expect(isRetriableAWSError(error)).toBe(true)
       })
 
@@ -248,7 +250,9 @@ describe('Integration Test Utilities', () => {
 
     describe('isThrottlingError', () => {
       it('should return true for throttling errors', () => {
-        const error = createDynamoDBError('ProvisionedThroughputExceededException')
+        const error = createDynamoDBError(
+          'ProvisionedThroughputExceededException',
+        )
         expect(isThrottlingError(error)).toBe(true)
       })
 
@@ -504,7 +508,9 @@ describe('Integration Test Utilities', () => {
   describe('Test Assertions', () => {
     describe('assertIsRetriableError', () => {
       it('should pass for retriable errors', () => {
-        const error = createDynamoDBError('ProvisionedThroughputExceededException')
+        const error = createDynamoDBError(
+          'ProvisionedThroughputExceededException',
+        )
 
         expect(() => assertIsRetriableError(error)).not.toThrow()
       })
@@ -532,7 +538,9 @@ describe('Integration Test Utilities', () => {
 
     describe('assertIsThrottlingError', () => {
       it('should pass for throttling errors', () => {
-        const error = createDynamoDBError('ProvisionedThroughputExceededException')
+        const error = createDynamoDBError(
+          'ProvisionedThroughputExceededException',
+        )
 
         expect(() => assertIsThrottlingError(error)).not.toThrow()
       })

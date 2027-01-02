@@ -43,10 +43,7 @@ import {
   StartExecutionCommand,
   DescribeExecutionCommand,
 } from '@aws-sdk/client-sfn'
-import {
-  SESv2Client,
-  SendEmailCommand,
-} from '@aws-sdk/client-sesv2'
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2'
 import { marshall } from '@aws-sdk/util-dynamodb'
 import { mockClient } from 'aws-sdk-client-mock'
 import 'aws-sdk-client-mock-jest'
@@ -114,9 +111,10 @@ describe('AWS SDK Detailed Error Handling', () => {
 
     describe('ItemCollectionSizeLimitExceededException', () => {
       it('should have expected error structure', async () => {
-        const error = new Error(
-          'Collection size exceeded',
-        ) as Error & { name: string; $metadata: { httpStatusCode: number } }
+        const error = new Error('Collection size exceeded') as Error & {
+          name: string
+          $metadata: { httpStatusCode: number }
+        }
         error.name = 'ItemCollectionSizeLimitExceededException'
         error.$metadata = { httpStatusCode: 400 }
         dynamoMock.on(PutItemCommand).rejects(error)
@@ -270,7 +268,9 @@ describe('AWS SDK Detailed Error Handling', () => {
 
         expect(result.UnprocessedItems).toBeDefined()
         expect(result.UnprocessedItems?.['test-table']).toBeDefined()
-        expect(result.UnprocessedItems?.['test-table']?.length).toBeGreaterThan(0)
+        expect(result.UnprocessedItems?.['test-table']?.length).toBeGreaterThan(
+          0,
+        )
       })
     })
   })
@@ -288,7 +288,9 @@ describe('AWS SDK Detailed Error Handling', () => {
 
     describe('NoSuchBucket', () => {
       it('should contain bucket name in error', async () => {
-        const error = new Error('The specified bucket does not exist') as Error & {
+        const error = new Error(
+          'The specified bucket does not exist',
+        ) as Error & {
           name: string
           BucketName?: string
           $metadata: { httpStatusCode: number }
@@ -458,7 +460,9 @@ describe('AWS SDK Detailed Error Handling', () => {
 
     describe('QueueDoesNotExist', () => {
       it('should indicate queue not found', async () => {
-        const error = new Error('The specified queue does not exist') as Error & {
+        const error = new Error(
+          'The specified queue does not exist',
+        ) as Error & {
           name: string
           $metadata: { httpStatusCode: number }
         }
@@ -469,7 +473,8 @@ describe('AWS SDK Detailed Error Handling', () => {
         try {
           await client.send(
             new SendMessageCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/non-existent',
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/non-existent',
               MessageBody: 'test',
             }),
           )
@@ -494,7 +499,8 @@ describe('AWS SDK Detailed Error Handling', () => {
         try {
           await client.send(
             new DeleteMessageCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test',
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test',
               ReceiptHandle: 'expired-receipt-handle',
             }),
           )
@@ -506,7 +512,9 @@ describe('AWS SDK Detailed Error Handling', () => {
 
     describe('ReceiptHandleIsInvalid', () => {
       it('should indicate invalid receipt handle', async () => {
-        const error = new Error('The receipt handle provided is not valid') as Error & {
+        const error = new Error(
+          'The receipt handle provided is not valid',
+        ) as Error & {
           name: string
           $metadata: { httpStatusCode: number }
         }
@@ -517,7 +525,8 @@ describe('AWS SDK Detailed Error Handling', () => {
         try {
           await client.send(
             new DeleteMessageCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test',
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test',
               ReceiptHandle: 'invalid-handle',
             }),
           )
@@ -540,7 +549,8 @@ describe('AWS SDK Detailed Error Handling', () => {
         try {
           await client.send(
             new SendMessageCommand({
-              QueueUrl: 'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test',
+              QueueUrl:
+                'https://sqs.ap-northeast-1.amazonaws.com/123456789012/test',
               MessageBody: 'x'.repeat(300000), // Over 256KB limit
             }),
           )
@@ -645,7 +655,8 @@ describe('AWS SDK Detailed Error Handling', () => {
         try {
           await client.send(
             new PublishCommand({
-              TargetArn: 'arn:aws:sns:ap-northeast-1:123456789012:endpoint/test',
+              TargetArn:
+                'arn:aws:sns:ap-northeast-1:123456789012:endpoint/test',
               Message: 'test',
             }),
           )
@@ -703,7 +714,8 @@ describe('AWS SDK Detailed Error Handling', () => {
         try {
           await client.send(
             new StartExecutionCommand({
-              stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:test',
+              stateMachineArn:
+                'arn:aws:states:ap-northeast-1:123456789012:stateMachine:test',
               name: 'duplicate-execution',
               input: '{}',
             }),
@@ -727,7 +739,8 @@ describe('AWS SDK Detailed Error Handling', () => {
         try {
           await client.send(
             new StartExecutionCommand({
-              stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:nonexistent',
+              stateMachineArn:
+                'arn:aws:states:ap-northeast-1:123456789012:stateMachine:nonexistent',
               input: '{}',
             }),
           )
@@ -750,7 +763,8 @@ describe('AWS SDK Detailed Error Handling', () => {
         try {
           await client.send(
             new DescribeExecutionCommand({
-              executionArn: 'arn:aws:states:ap-northeast-1:123456789012:execution:sm:nonexistent',
+              executionArn:
+                'arn:aws:states:ap-northeast-1:123456789012:execution:sm:nonexistent',
             }),
           )
         } catch (e: any) {
@@ -772,7 +786,8 @@ describe('AWS SDK Detailed Error Handling', () => {
         try {
           await client.send(
             new StartExecutionCommand({
-              stateMachineArn: 'arn:aws:states:ap-northeast-1:123456789012:stateMachine:test',
+              stateMachineArn:
+                'arn:aws:states:ap-northeast-1:123456789012:stateMachine:test',
               input: 'invalid-json',
             }),
           )

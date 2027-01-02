@@ -230,7 +230,12 @@ describe('NestJS Decorators Integration', () => {
     function createMockContext(
       requestData: Record<string, unknown> = {},
     ): ExecutionContext {
-      const request = { method: 'GET', url: '/test', headers: {}, ...requestData }
+      const request = {
+        method: 'GET',
+        url: '/test',
+        headers: {},
+        ...requestData,
+      }
       return {
         getType: () => 'http',
         getClass: () => class {},
@@ -447,7 +452,9 @@ describe('NestJS Decorators Integration', () => {
         const pipe = new ValidationPipe()
         const metadata: ArgumentMetadata = { type: 'body', metatype: Object }
 
-        expect(() => pipe.transform(null, metadata)).toThrow(BadRequestException)
+        expect(() => pipe.transform(null, metadata)).toThrow(
+          BadRequestException,
+        )
       })
 
       it('should allow null for non-body types', () => {
@@ -479,7 +486,9 @@ describe('NestJS Decorators Integration', () => {
           metatype: Number,
         }
 
-        expect(() => pipe.transform('abc', metadata)).toThrow(BadRequestException)
+        expect(() => pipe.transform('abc', metadata)).toThrow(
+          BadRequestException,
+        )
       })
 
       it('should include parameter name in error', () => {
@@ -572,7 +581,10 @@ describe('NestJS Decorators Integration', () => {
     class LoggingInterceptor implements NestInterceptor {
       private logs: string[] = []
 
-      intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+      intercept(
+        context: ExecutionContext,
+        next: CallHandler,
+      ): Observable<unknown> {
         const now = Date.now()
         const request = context.switchToHttp().getRequest()
 
@@ -621,10 +633,14 @@ describe('NestJS Decorators Integration', () => {
         return next.handle().pipe(
           catchError((err) => {
             if (err.status === 401) {
-              return throwError(() => new UnauthorizedException('Custom: ' + err.message))
+              return throwError(
+                () => new UnauthorizedException('Custom: ' + err.message),
+              )
             }
             if (err.status === 403) {
-              return throwError(() => new ForbiddenException('Custom: ' + err.message))
+              return throwError(
+                () => new ForbiddenException('Custom: ' + err.message),
+              )
             }
             return throwError(() => err)
           }),
@@ -921,7 +937,10 @@ describe('NestJS Decorators Integration', () => {
 
         const reflector = new Reflector()
         const roles = reflector.get<string[]>(ROLES_KEY, MultiMetadataHandler)
-        const isPublic = reflector.get<boolean>(PUBLIC_KEY, MultiMetadataHandler)
+        const isPublic = reflector.get<boolean>(
+          PUBLIC_KEY,
+          MultiMetadataHandler,
+        )
 
         expect(roles).toEqual(['admin'])
         expect(isPublic).toBe(true)
@@ -937,10 +956,10 @@ describe('NestJS Decorators Integration', () => {
         const reflector = new Reflector()
 
         // Method level should override class level
-        const methodMetadata = reflector.getAllAndOverride<string[]>(ROLES_KEY, [
-          TestController.prototype.handle,
-          TestController,
-        ])
+        const methodMetadata = reflector.getAllAndOverride<string[]>(
+          ROLES_KEY,
+          [TestController.prototype.handle, TestController],
+        )
 
         expect(methodMetadata).toEqual(['method-level'])
       })

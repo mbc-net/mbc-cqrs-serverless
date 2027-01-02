@@ -46,7 +46,7 @@ describe('MCP Tools', () => {
         const result = await handleToolCall(
           'mbc_analyze_project',
           {},
-          projectPath
+          projectPath,
         )
 
         expect(result).toHaveProperty('content')
@@ -60,7 +60,7 @@ describe('MCP Tools', () => {
         const result = await handleToolCall(
           'mbc_analyze_project',
           {},
-          projectPath
+          projectPath,
         )
 
         const text = result.content[0].text
@@ -75,7 +75,7 @@ describe('MCP Tools', () => {
         const result = await handleToolCall(
           'mbc_validate_cqrs',
           {},
-          projectPath
+          projectPath,
         )
 
         expect(result).toHaveProperty('content')
@@ -90,7 +90,7 @@ describe('MCP Tools', () => {
         const result = await handleToolCall(
           'mbc_lookup_error',
           { error_message: 'version not match' },
-          projectPath
+          projectPath,
         )
 
         expect(result).toHaveProperty('content')
@@ -101,13 +101,13 @@ describe('MCP Tools', () => {
         const result = await handleToolCall(
           'mbc_lookup_error',
           { error_message: 'xyznonexistent123' },
-          projectPath
+          projectPath,
         )
 
         expect(result).toHaveProperty('content')
         // Either "No matching error found", "Error catalog not found", or actual results are valid
         expect(result.content[0].text).toMatch(
-          /(No matching error found|Error catalog not found|Error Lookup Results)/
+          /(No matching error found|Error catalog not found|Error Lookup Results)/,
         )
       })
     })
@@ -117,12 +117,12 @@ describe('MCP Tools', () => {
         const result = await handleToolCall(
           'mbc_generate_module',
           { name: 'test' },
-          '/tmp/nonexistent-project'
+          '/tmp/nonexistent-project',
         )
 
         expect(result).toHaveProperty('content')
         expect(result.content[0].text).toMatch(
-          /(CLI|not installed|package.json)/i
+          /(CLI|not installed|package.json)/i,
         )
         expect(result.isError).toBe(true)
       })
@@ -130,11 +130,7 @@ describe('MCP Tools', () => {
 
     describe('unknown tool', () => {
       it('should return error for unknown tool', async () => {
-        const result = await handleToolCall(
-          'unknown_tool',
-          {},
-          projectPath
-        )
+        const result = await handleToolCall('unknown_tool', {}, projectPath)
 
         expect(result).toHaveProperty('content')
         expect(result.content[0].text).toContain('Unknown tool')
